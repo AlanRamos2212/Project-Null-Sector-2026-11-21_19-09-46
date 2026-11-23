@@ -1,0 +1,204 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// UIManager centraliza la lógica de la interfaz de usuario HUD:
+/// - Barra de salud (HP)
+/// - Contador de rebotes (reboots/intentos de reinicio)
+/// - Mostrar puntuación
+/// - Mostrar/ocultar menú de terminal
+/// - Efectos de shader CRT/glitch durante estado CriticalHardware
+/// </summary>
+public class UIManager : MonoBehaviour
+{
+    [Header("Referencias UI (asignar en Inspector)")]
+    [Tooltip("Barra de salud UI - Image.fillAmount será modificado.")]
+    [SerializeField] private Image healthBarImage;
+
+    [Tooltip("Texto que muestra la cantidad de rebotes restantes.")]
+    [SerializeField] private Text rebootsText;
+
+    [Tooltip("Texto que muestra la puntuación actual.")]
+    [SerializeField] private Text scoreText;
+
+    [Tooltip("Canvas o panel que mostrará el menú de terminal al pausar.")]
+    [SerializeField] private GameObject terminalMenuPanel;
+
+    [Tooltip("Material del Canvas que aplicará efecto glitch/CRT cuando el jugador esté crítico.")]
+    [SerializeField] private Material criticalMaterial;
+
+    // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
+    private HealthSystem healthSystem;
+    private GameManager gameManager;
+
+    // Estado interno
+    private float lastHealthPercentage = 1f;
+
+    // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
+    public Transform CinemachineTarget { get; set; }
+
+    private void Awake()
+    {
+        // Buscar referencias si no fueron asignadas en Inspector
+        if (healthBarImage == null)
+            healthBarImage = GetComponentInChildren<Image>();
+
+        if (rebootsText == null)
+            rebootsText = transform.Find("RebootsText")?.GetComponent<Text>();
+
+        if (scoreText == null)
+            scoreText = transform.Find("ScoreText")?.GetComponent<Text>();
+
+        if (terminalMenuPanel == null)
+            terminalMenuPanel = GameObject.Find("TerminalMenuPanel");
+
+        if (criticalMaterial == null)
+            criticalMaterial = Resources.Load<Material>("Materials/CriticalGlitch");
+
+        // Buscar sistemas si no hay referencias directas
+        if (healthSystem == null)
+            healthSystem = FindObjectOfType<HealthSystem>();
+
+        if (gameManager == null)
+            gameManager = FindObjectOfType<GameManager>();
+
+        // Suscribirse a eventos si los sistemas existen
+        if (healthSystem != null)
+        {
+            healthSystem.OnHealthChanged += UpdateHealthUI;
+        }
+
+        // Inicializar UI
+        UpdateHealthUI(1f); // Empezar con HP lleno
+        UpdateRebootsUI(3); // Empezar con 3 rebotes
+        UpdateScoreUI(0); // Empezar con 0 puntos
+    }
+
+    /// <summary>
+    /// Actualiza la barra de salud en la UI.
+    /// </summary>
+    /// <param name "percentage">Porcentaje de salud actual (0.0 a 1.0).</param>
+    public void UpdateHealthUI(float percentage)
+    {
+        if (healthBarImage != null)
+        {
+            healthBarImage.fillAmount = percentage;
+            // Opcional: cambiar color cuando crítico
+            if (percentage < 0.3f)
+            {
+                // Ejemplo: ponerse rojo cuando bajo de 30%
+                healthBarImage.color = Color.red;
+            }
+            else
+            {
+                healthBarImage.color = Color.green;
+            }
+        }
+
+        // Lógica adicional: activar material glitch si el sistema de shaders está activo
+        if (criticalMaterial != null && percentage < 0.3f)
+        {
+            // Aplicar material al canvas o al panel principal
+            // Esto dependerá de cómo tengas tu post-processing setup
+            // Debug.Log("[UI] Aplicando efecto CRT por salud crítica.");
+        }
+    }
+
+    /// <summary>
+    /// Actualiza el texto de rebounds (reboots) en la UI.
+    /// </summary>
+    /// <param name "reboots">Cantidad de rebotes restantes.</param>
+    public void UpdateRebootsUI(int reboots)
+    {
+        if (rebootsText != null)
+        {
+            rebootsText.text = "REBOOTS: " + reboots;
+        }
+    }
+
+    /// <summary>
+    /// Actualiza el texto de puntuación en la UI.
+    /// </summary>
+    /// <param name "score">Puntuación actual.</param>
+    public void UpdateScoreUI(int score)
+    {
+        if (scoreText != null)
+        {
+            scoreText.text = "SCORE: " + score;
+        }
+    }
+
+    /// <summary>
+    /// Muestra u oculta el HUD principal.
+    /// </summary>
+    /// <param name "show">True para mostrar, false para ocultar.</param>
+    public void ShowHUD(bool show)
+    {
+        // Esta método será llamado por GameManager.TransitionToState()
+        // Para el prototipo, simplemente activamos/desactivamos el Canvas o los elementos.
+        // Implementación simplificada:
+        if (this != null && gameObject.activeInHierarchy)
+        {
+            // En un proyecto completo, aquí activaríamos/ocultaría el Canvas principal
+            // o los elementos específicos del HUD.
+            // Debug.Log($"[UIManager] HUD {(show ? "mostrado" : "oculto")}");
+        }
+    }
+
+    /// <summary>
+    /// Alias usado por GameManager. Actualiza la barra de salud.
+    /// </summary>
+    public void UpdateHealthBar(float percentage)
+    {
+        UpdateHealthUI(percentage);
+    }
+
+    /// <summary>
+    /// Muestra u oculta la pantalla de Game Over.
+    /// </summary>
+    public void ShowGameOver(bool show)
+    {
+        Debug.Log($"[UIManager] GameOver {(show ? "mostrado" : "oculto")}");
+        // Implementación real: activar panel de GameOver cuando exista en la escena.
+    }
+
+    /// <summary>
+    /// Muestra u oculta el menú de terminal (pausa el juego).
+    /// </summary>
+    /// <param name "show">True para mostrar menú, false para ocultarlo.</param>
+    public void ShowTerminalMenu(bool show)
+    {
+        if (terminalMenuPanel != null)
+        {
+            terminalMenuPanel.SetActive(show);
+            // Cuando se muestra el menú, el tiempo del juego debería pausarse
+            // en el GameManager: Time.timeScale = 0;
+        }
+    }
+
+    /// <summary>
+    /// Actualiza el material del shader CRT basado en el estado crítico.
+    /// </summary>
+    /// <param name "isCritical">True si el jugador está en estado crítico (<30% HP).</param>
+    public void UpdateCRTMaterial(bool isCritical)
+    {
+        if (criticalMaterial != null)
+        {
+            // Aplicar o quitar el material que produce el efecto glitch/CRT
+            // Ejemplo: GetComponent<Canvas>().material = isCritical ? criticalMaterial : null;
+            // Por ahora, solo registramos en consola.
+            // Debug.Log($"[UIManager] Efecto CRT {(isCritical ? "activado" : "desactivado")}");
+        }
+    }
+
+    /// <summary>
+    /// Limpieza de suscripciones al destruir el objeto.
+    /// </summary>
+    private void OnDestroy()
+    {
+        if (healthSystem != null)
+        {
+            healthSystem.OnHealthChanged -= UpdateHealthUI;
+        }
+    }
+}
