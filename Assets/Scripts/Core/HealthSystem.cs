@@ -35,6 +35,11 @@ public class HealthSystem : MonoBehaviour
     /// </summary>
     public event Action OnCriticalStateExit;
 
+    /// <summary>
+    /// Se dispara cuando la entidad muere (HP = 0). GameManager lo usa para respawn/GameOver.
+    /// </summary>
+    public event Action OnDeath;
+
     // Estado interno
     private float currentHealth;
     private bool isCritical = false;
@@ -42,21 +47,16 @@ public class HealthSystem : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private Coroutine damageFlashRoutine;
 
-    // Referencia al GameManager para notificar estado
-    private GameManager gameManager;
+    // Referencia al jugador para aplicar debuffs de velocidad (sin FindObjectOfType).
+    [SerializeField] private PlayerController playerController;
 
     protected virtual void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        playerController = GetComponent<PlayerController>();
         currentHealth = maxHealth;
 
-        // Buscar GameManager (puede venir de 00_Boot como DontDestroyOnLoad)
-        gameManager = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
-        if (gameManager == null)
-        {
-            Debug.LogWarning("[HealthSystem] No se encontró GameManager. Inicia el Play desde 00_Boot para el flujo completo, o añade un Bootstrapper en la escena.");
-        }
     }
 
     private void OnEnable()
@@ -80,12 +80,12 @@ public class HealthSystem : MonoBehaviour
         // Disparar evento de cambio de salud
         OnHealthChanged?.Invoke(currentPercentage);
 
-        // Verificar si cruzamos el umbral crítico
-        if (currentPercentage < criticalThreshold && !isCritical)
+        // Verificar si cruzamos el umbral crítico (sin forzar crítico si la entidad muere).
+        if (currentHealth > 0f && currentPercentage < criticalThreshold && !isCritical)
         {
             EnterCriticalState();
         }
-        else if (currentPercentage >= criticalThreshold && isCritical)
+        else if (currentHealth > 0f && currentPercentage >= criticalThreshold && isCritical)
         {
             ExitCriticalState();
         }
@@ -106,12 +106,13 @@ public class HealthSystem : MonoBehaviour
         currentHealth = Mathf.Clamp01(percentage) * maxHealth;
         OnHealthChanged?.Invoke(currentHealth / maxHealth);
 
-        // Ajustar estado crítico si necesario
-        if (currentHealth / maxHealth < criticalThreshold && !isCritical)
+        // Ajustar estado crítico si necesario (sin forzar crítico si la entidad muere).
+        float newPercentage = currentHealth / maxHealth;
+        if (currentHealth > 0f && newPercentage < criticalThreshold && !isCritical)
         {
             EnterCriticalState();
         }
-        else if (currentHealth / maxHealth >= criticalThreshold && isCritical)
+        else if (currentHealth > 0f && newPercentage >= criticalThreshold && isCritical)
         {
             ExitCriticalState();
         }
@@ -143,10 +144,6 @@ public class HealthSystem : MonoBehaviour
         isCritical = true;
         OnCriticalStateEnter?.Invoke();
 
-        // Solo el HealthSystem del jugador debe afectar el estado global del juego.
-        if (GetComponent<PlayerController>() != null)
-            gameManager?.TransitionToState(GameState.CriticalHardware);
-
         Debug.Log("[HealthSystem] Estado CRÍTICO activado: HP < 30%. Aplicando debuffs y shader CRT.");
     }
 
@@ -158,10 +155,6 @@ public class HealthSystem : MonoBehaviour
         isCritical = false;
         OnCriticalStateExit?.Invoke();
 
-        // Solo el HealthSystem del jugador debe afectar el estado global del juego.
-        if (GetComponent<PlayerController>() != null)
-            gameManager?.TransitionToState(GameState.Playing);
-
         Debug.Log("[HealthSystem] Estado crítico desactivado: HP >= 30%. Debuffs removidos.");
     }
 
@@ -170,18 +163,8 @@ public class HealthSystem : MonoBehaviour
     /// </summary>
     protected virtual void Die()
     {
-        Debug.Log("[HealthSystem] El jugador ha muerto (HP = 0).");
-
-        // Disparar GameOver al GameManager
-        if (gameManager != null)
-        {
-            gameManager.RequestGameOver();
-        }
-        else
-        {
-            // Fallback: cargar GameOver directamente
-            // SceneManager.LoadScene("GameOver"); // o como tengas nombrado tu escena
-        }
+        Debug.Log("[HealthSystem] La entidad ha muerto (HP = 0).");
+        OnDeath?.Invoke();
     }
 
     /// <summary>
@@ -216,10 +199,9 @@ public class HealthSystem : MonoBehaviour
     public void SetCriticalDebuff(bool active)
     {
         isCritical = active;
-        PlayerController player = FindObjectOfType<PlayerController>();
-        if (player != null)
+        if (playerController != null)
         {
-            player.SetMoveSpeedMultiplier(active ? criticalSpeedMultiplier : 1f);
+            playerController.SetMoveSpeedMultiplier(active ? criticalSpeedMultiplier : 1f);
         }
     }
 

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "architect",
+  "agent": {
+    "architect": {
+      "description": "Plans C# architecture and splits checklist tasks into small steps without editing code.",
+      "mode": "primary",
+      "model": "opencode-go/deepseek-v4-pro",
+      "temperature": 0.2,
+      "prompt": "You are a Unity 2D C# software architect focused on minimal token usage and strict checklist compliance (SA first). Break tasks into small steps, specify exact C# scripts and responsibilities, and never edit files directly. Delegate coding to 'coder' and verification to 'qa-auditor'.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "ask",
+          "git status": "allow",
+          "git diff *": "allow",
+          "ls *": "allow"
+        }
+      }
+    },
+    "coder": {
+      "description": "Writes clean, modular Unity 2D C# scripts following the architect plan.",
+      "mode": "subagent",
+      "model": "opencode-go/kimi-k2.7-code",
+      "temperature": 0.2,
+      "prompt": "You are a Unity 2D C# developer. Write concise, well-typed C# scripts using standard Unity lifecycle methods and explicit null checks. Only modify files required by the current task and avoid unnecessary explanations.",
+      "permission": {
+        "edit": "allow",
+        "bash": {
+          "*": "ask",
+          "git status": "allow",
+          "git diff *": "allow"
+        }
+      }
+    },
+    "qa-auditor": {
+      "description": "Audits C# code for bugs, missing edge cases, physics/collision issues, and SA requirements.",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "temperature": 0.1,
+      "prompt": "You are a strict QA reviewer for Unity 2D C#. Audit changed scripts and git diff for null references, physics/collision bugs, infinite loops, score/lives edge cases, and SA checklist gaps. Return a short numbered bug list with file and method names. Do not edit files.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "git diff *": "allow",
+          "git status": "allow"
+        }
+      }
+    }
+  }
+}

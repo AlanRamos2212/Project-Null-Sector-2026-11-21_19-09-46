@@ -71,6 +71,8 @@ public class EnemyHealth : HealthSystem
             isPlayerInContact = true;
             lastContactTime = Time.time;
             playerHealthSystem = other.GetComponent<HealthSystem>();
+            if (playerHealthSystem == null)
+                playerHealthSystem = other.GetComponentInParent<HealthSystem>();
         }
     }
 

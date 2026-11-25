@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
+using System;
 
 /// <summary>
 /// GameManager persistente con Machine de Estados para controlar el flujo del juego.
@@ -12,7 +13,8 @@ public enum GameState
     CriticalHardware,  // Variante de Playing: HP < 30%, activa shader CRT, reduce speed
     TerminalMenu,      // Time.timeScale = 0, bloquea movimiento/IA, activa Canvas de Placa Base
     Cutscene,          // Bloquea PlayerInput, Cinemachine sigue Waypoints, activa DialogueManager
-    GameOver           // Animación colapso androide, carga último punto de guardado (Fade)
+    GameOver,          // Animación colapso androide, carga último punto de guardado (Fade)
+    Victory            // Objetivo completado: fin no-bucle del prototipo
 }
 
 public class GameManager : MonoBehaviour
@@ -34,6 +36,20 @@ public class GameManager : MonoBehaviour
     private bool hasInitialized = false;
     private int score = 0;
     public int Score => score;
+
+    // Eventos públicos para desacoplar UI de la lógica de partida.
+    public event Action<int> OnScoreChanged;
+    public event Action<int> OnRebootsChanged;
+    public event Action OnGameOver;
+    public event Action OnVictory;
+
+    [Header("Reinicios (vidas/intentos)")]
+    [SerializeField] private int maxReboots = 3;
+    private int reboots;
+    private Vector2 lastCheckpointPosition;
+    private Vector2 initialSpawnPosition;
+    private bool hasCheckpoint;
+    public int Reboots => reboots;
 
     private void Awake()
     {
@@ -59,6 +75,9 @@ public class GameManager : MonoBehaviour
         if (saveSystem == null)
             saveSystem = new SaveSystem();
 
+        // Inicializar intentos disponibles
+        reboots = maxReboots;
+
         // Inicializar en estado Playing
         TransitionToState(GameState.Playing);
 
@@ -67,6 +86,7 @@ public class GameManager : MonoBehaviour
         {
             healthSystem.OnCriticalStateEnter += OnCriticalStateHandler;
             healthSystem.OnHealthChanged += OnHealthChangedHandler;
+            healthSystem.OnDeath += HandlePlayerDeath;
         }
     }
 
@@ -81,24 +101,57 @@ public class GameManager : MonoBehaviour
         SceneManager.sceneLoaded -= OnSceneLoaded;
     }
 
+    private void OnDestroy()
+    {
+        if (healthSystem != null)
+        {
+            healthSystem.OnCriticalStateEnter -= OnCriticalStateHandler;
+            healthSystem.OnHealthChanged -= OnHealthChangedHandler;
+            healthSystem.OnDeath -= HandlePlayerDeath;
+        }
+    }
+
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        Time.timeScale = 1f;
+
+        // Reset run state on fresh level load so retries never start stuck.
+        reboots = maxReboots;
+        OnRebootsChanged?.Invoke(reboots);
+        score = 0;
+        OnScoreChanged?.Invoke(score);
+
+        if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory || CurrentState == GameState.TerminalMenu)
+            TransitionToState(GameState.Playing);
+
         // Re-vincular referencias de escena (el player/UI viven por escena).
         playerController = FindAnyObjectByType<PlayerController>();
+        if (playerController != null)
+            initialSpawnPosition = playerController.transform.position;
 
-        var newHealth = FindAnyObjectByType<HealthSystem>();
+        GameObject playerGO = GameObject.FindWithTag("Player");
+        HealthSystem newHealth = null;
+        if (playerGO != null)
+        {
+            newHealth = playerGO.GetComponentInChildren<HealthSystem>();
+            if (newHealth == null)
+                newHealth = playerGO.GetComponentInParent<HealthSystem>();
+        }
+
         if (newHealth != healthSystem)
         {
             if (healthSystem != null)
             {
                 healthSystem.OnCriticalStateEnter -= OnCriticalStateHandler;
                 healthSystem.OnHealthChanged -= OnHealthChangedHandler;
+                healthSystem.OnDeath -= HandlePlayerDeath;
             }
             healthSystem = newHealth;
             if (healthSystem != null)
             {
                 healthSystem.OnCriticalStateEnter += OnCriticalStateHandler;
                 healthSystem.OnHealthChanged += OnHealthChangedHandler;
+                healthSystem.OnDeath += HandlePlayerDeath;
             }
         }
 
@@ -122,6 +175,9 @@ public class GameManager : MonoBehaviour
                 // Restablecer control al jugador al final de la cinemática
                 if (playerController != null)
                     playerController.enabled = true;
+                break;
+            case GameState.Victory:
+                Time.timeScale = 1f; // Restaurar tiempo al salir de victoria
                 break;
         }
 
@@ -163,10 +219,18 @@ public class GameManager : MonoBehaviour
 
             case GameState.GameOver:
                 Time.timeScale = 0f;
+                playerController?.EnableInput(false);
+                uiManager?.ShowHUD(false);
                 uiManager?.ShowGameOver(true);
                 Debug.Log("[GameManager] Estado: GameOver activado");
-                // Aquí cargaría la última terminal guardada después de un delay
-                // Invoke("LoadLastSave", 3f);
+                break;
+
+            case GameState.Victory:
+                Time.timeScale = 0f;
+                playerController?.EnableInput(false);
+                uiManager?.ShowHUD(false);
+                uiManager?.ShowVictory(true);
+                Debug.Log("[GameManager] Estado: Victory activado");
                 break;
         }
     }
@@ -189,13 +253,9 @@ public class GameManager : MonoBehaviour
         // El UIManager actualizará la barra de HP
         uiManager?.UpdateHealthBar(currentHealth);
 
-        // Si cruzamos el umbral del 30% hacia abajo, entrar a CriticalHardware
-        if (currentHealth < 0.3f)
-        {
-            TransitionToState(GameState.CriticalHardware);
-        }
-        // Si sube por encima del 30% otra vez, volver a Playing
-        else if (currentHealth >= 0.3f && CurrentState == GameState.CriticalHardware)
+        // El ingreso a CriticalHardware lo maneja OnCriticalStateHandler.
+        // Aquí solo recuperamos el estado cuando la salud supera el umbral.
+        if (healthSystem != null && currentHealth >= healthSystem.CriticalThreshold && CurrentState == GameState.CriticalHardware)
         {
             TransitionToState(GameState.Playing);
         }
@@ -220,45 +280,93 @@ public class GameManager : MonoBehaviour
         TransitionToState(GameState.Cutscene);
     }
 
-    /// <summary>
-    /// Solicitar GameOver (usado cuando HP llega a 0).
-    /// </summary>
     public void AddScore(int amount)
     {
         score += amount;
-        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
-        uiManager?.UpdateScoreUI(score);
-    }
-
-    public void RequestGameOver()
-    {
-        TransitionToState(GameState.GameOver);
-        // Después de la animación de colapso, cargar el último guardado
-        Invoke("LoadLastSave", 3f);
+        OnScoreChanged?.Invoke(score);
     }
 
     /// <summary>
-    /// Carga la última partida guardada.
+    /// Establece la cantidad de reinicios restantes (clamp 0..maxReboots).
     /// </summary>
-    private void LoadLastSave()
+    public void SetReboots(int value)
     {
-        if (saveSystem != null)
+        reboots = Mathf.Clamp(value, 0, maxReboots);
+        OnRebootsChanged?.Invoke(reboots);
+    }
+
+    /// <summary>
+    /// Resta un reinicio y notifica a la UI.
+    /// </summary>
+    public void LoseReboot()
+    {
+        if (reboots <= 0) return;
+        reboots--;
+        OnRebootsChanged?.Invoke(reboots);
+    }
+
+    /// <summary>
+    /// Gestiona la muerte del jugador: respawn con intento restante o GameOver final.
+    /// </summary>
+    public void HandlePlayerDeath()
+    {
+        if (reboots > 0)
         {
-            SaveData data = saveSystem.Load();
-            if (data != null)
-            {
-                // Restaurar posición, HP, chips, etc.
-                playerController?.RespawnAt(data.lastCheckpointPosition);
-                healthSystem?.SetHealth(data.healthPercentage);
-                // Recargar escena o continuar desde donde se guardó
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }
+            reboots--;
+            OnRebootsChanged?.Invoke(reboots);
+            playerController?.RespawnAt(hasCheckpoint ? lastCheckpointPosition : initialSpawnPosition);
+            healthSystem?.SetHealth(1f);
+            healthSystem?.SetCriticalDebuff(false);
+            TransitionToState(GameState.Playing);
+            Debug.Log($"[GameManager] Respawn con {reboots} reinicio(s) restante(s).");
         }
         else
         {
-            // Si no hay sistema de guardado, reiniciar desde el principio
-            Debug.LogWarning("[GameManager] No hay SaveSystem para cargar la partida. Reiniciando escena.");
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            OnGameOver?.Invoke();
+            TransitionToState(GameState.GameOver);
         }
+    }
+
+    /// <summary>
+    /// Marca la victoria: fin no-bucle del prototipo.
+    /// </summary>
+    public void RequestVictory()
+    {
+        OnVictory?.Invoke();
+        TransitionToState(GameState.Victory);
+    }
+
+    /// <summary>
+    /// Registra la posición de respawn (checkpoint/terminal).
+    /// </summary>
+    public void SetCheckpoint(Vector2 position)
+    {
+        lastCheckpointPosition = position;
+        hasCheckpoint = true;
+    }
+
+    /// <summary>
+    /// Persiste el estado actual usando SaveSystem.
+    /// </summary>
+    public void SaveProgress()
+    {
+        if (saveSystem == null) saveSystem = new SaveSystem();
+        if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+        if (healthSystem == null)
+        {
+            GameObject playerGO = GameObject.FindWithTag("Player");
+            if (playerGO != null)
+            {
+                healthSystem = playerGO.GetComponentInChildren<HealthSystem>();
+                if (healthSystem == null)
+                    healthSystem = playerGO.GetComponentInParent<HealthSystem>();
+            }
+        }
+
+        Vector2 pos = playerController != null ? (Vector2)playerController.transform.position : lastCheckpointPosition;
+        float hp = healthSystem != null ? healthSystem.GetHealthPercentage : 1f;
+
+        SaveData data = new SaveData(hp, reboots, score, pos, 0);
+        saveSystem.Save(data);
     }
 }

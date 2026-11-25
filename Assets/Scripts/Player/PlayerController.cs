@@ -140,11 +140,16 @@ public class PlayerController : MonoBehaviour
             Debug.LogWarning("[PlayerController] No se pudieron resolver las acciones: el Input Action Asset está sin asignar.");
         }
 
-        // Buscar HealthSystem en la escena
-        healthSystem = FindObjectOfType<HealthSystem>();
+        // Resolver HealthSystem propio (este objeto, hijo o padre).
+        healthSystem = GetComponent<HealthSystem>();
+        if (healthSystem == null)
+            healthSystem = GetComponentInChildren<HealthSystem>();
+        if (healthSystem == null)
+            healthSystem = GetComponentInParent<HealthSystem>();
+
         if (healthSystem == null)
         {
-            Debug.LogError("[PlayerController] No se encontró HealthSystem en la escena.");
+            Debug.LogError("[PlayerController] No se encontró HealthSystem en este GameObject.");
         }
     }
 

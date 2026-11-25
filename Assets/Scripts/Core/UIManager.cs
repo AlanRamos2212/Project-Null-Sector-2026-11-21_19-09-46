@@ -29,6 +29,10 @@ public class UIManager : MonoBehaviour
     [Tooltip("Material del Canvas que aplicará efecto glitch/CRT cuando el jugador esté crítico.")]
     [SerializeField] private Material criticalMaterial;
 
+    [Header("Paneles de Fin de Juego")]
+    [SerializeField] private GameObject gameOverPanel;
+    [SerializeField] private GameObject victoryPanel;
+
     [Header("HUD / Lente")]
     [SerializeField] private GameObject lensOverlay;
     [SerializeField] private Text weaponText;
@@ -64,7 +68,15 @@ public class UIManager : MonoBehaviour
 
         // Buscar sistemas si no hay referencias directas
         if (healthSystem == null)
-            healthSystem = FindAnyObjectByType<HealthSystem>();
+        {
+            GameObject playerGO = GameObject.FindWithTag("Player");
+            if (playerGO != null)
+            {
+                healthSystem = playerGO.GetComponentInChildren<HealthSystem>();
+                if (healthSystem == null)
+                    healthSystem = playerGO.GetComponentInParent<HealthSystem>();
+            }
+        }
 
         if (gameManager == null)
             gameManager = FindAnyObjectByType<GameManager>();
@@ -75,10 +87,18 @@ public class UIManager : MonoBehaviour
             healthSystem.OnHealthChanged += UpdateHealthUI;
         }
 
-        // Inicializar UI
+        if (gameManager != null)
+        {
+            gameManager.OnScoreChanged += UpdateScoreUI;
+            gameManager.OnRebootsChanged += UpdateRebootsUI;
+            gameManager.OnGameOver += OnGameOverHandler;
+            gameManager.OnVictory += OnVictoryHandler;
+        }
+
+        // Inicializar UI desde el estado real del GameManager
         UpdateHealthUI(1f); // Empezar con HP lleno
-        UpdateRebootsUI(3); // Empezar con 3 rebotes
-        UpdateScoreUI(0); // Empezar con 0 puntos
+        UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
+        UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
     }
 
     /// <summary>
@@ -179,13 +199,29 @@ public class UIManager : MonoBehaviour
         UpdateHealthUI(percentage);
     }
 
-    /// <summary>
-    /// Muestra u oculta la pantalla de Game Over.
-    /// </summary>
     public void ShowGameOver(bool show)
     {
-        Debug.Log($"[UIManager] GameOver {(show ? "mostrado" : "oculto")}");
-        // Implementación real: activar panel de GameOver cuando exista en la escena.
+        if (gameOverPanel != null)
+            gameOverPanel.SetActive(show);
+    }
+
+    /// <summary>
+    /// Muestra u oculta la pantalla de victoria.
+    /// </summary>
+    public void ShowVictory(bool show)
+    {
+        if (victoryPanel != null)
+            victoryPanel.SetActive(show);
+    }
+
+    private void OnGameOverHandler()
+    {
+        ShowGameOver(true);
+    }
+
+    private void OnVictoryHandler()
+    {
+        ShowVictory(true);
     }
 
     /// <summary>
@@ -225,6 +261,13 @@ public class UIManager : MonoBehaviour
         if (healthSystem != null)
         {
             healthSystem.OnHealthChanged -= UpdateHealthUI;
+        }
+        if (gameManager != null)
+        {
+            gameManager.OnScoreChanged -= UpdateScoreUI;
+            gameManager.OnRebootsChanged -= UpdateRebootsUI;
+            gameManager.OnGameOver -= OnGameOverHandler;
+            gameManager.OnVictory -= OnVictoryHandler;
         }
     }
 }
