@@ -32,6 +32,8 @@ public class GameManager : MonoBehaviour
 
     // Flag para controlar si el GameManager ya inició
     private bool hasInitialized = false;
+    private int score = 0;
+    public int Score => score;
 
     private void Awake()
     {
@@ -221,6 +223,13 @@ public class GameManager : MonoBehaviour
     /// <summary>
     /// Solicitar GameOver (usado cuando HP llega a 0).
     /// </summary>
+    public void AddScore(int amount)
+    {
+        score += amount;
+        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
+        uiManager?.UpdateScoreUI(score);
+    }
+
     public void RequestGameOver()
     {
         TransitionToState(GameState.GameOver);

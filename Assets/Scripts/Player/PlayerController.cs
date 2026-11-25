@@ -48,14 +48,29 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Capas que el ataque melée puede golpear.")]
     [SerializeField] private LayerMask enemyLayer = ~0;
 
+    [Header("Arma / Disparo")]
+    [SerializeField] private bool hasWeapon = false;
+    [SerializeField] private string equippedWeaponName = "";
+    [SerializeField] private Transform firePoint;
+    [SerializeField] private float shootCooldown = 0.35f;
+    [SerializeField] private float bulletDamage = 20f;
+    [SerializeField] private GameObject bulletPrefab;
+    private float lastShootTime;
+
     // Estado interno
     private float lastMeleeTime; // Para controlar cooldown
     private Vector2 moveInput;
     private bool isGrounded;
+    private bool wasGrounded;
     private bool isJumping; // Flag para evitar doble salto no deseado
+    private float coyoteTimeCounter;
+    private float jumpBufferCounter;
+    [SerializeField] private float coyoteTime = 0.1f;
+    [SerializeField] private float jumpBufferTime = 0.1f;
 
     // Referencias a sistemas externos (asignados por GameManager o Inspector)
     private HealthSystem healthSystem;
+    private SpriteRenderer spriteRenderer;
     // ObjectPool<T> requiere un tipo T : Component. No existe "Projectile" en el proyecto;
     // se habilitará cuando se defina el componente concreto del proyectil.
     // private ObjectPool<Projectile> projectilePool;
@@ -64,6 +79,8 @@ public class PlayerController : MonoBehaviour
     public float MoveSpeed => moveSpeed;
     public bool IsGrounded => isGrounded;
     public bool CanMove { get; set; } = true; // Para bloquear movimiento en cortes, menus, etc.
+    public bool HasWeapon => hasWeapon;
+    public string EquippedWeaponName => equippedWeaponName;
     // Expuesto para validación (ProjectValidator) sin romper el encapsulamiento.
     public InputActionAsset InputActions => inputActions;
 
@@ -87,6 +104,7 @@ public class PlayerController : MonoBehaviour
         // Obtener componentes
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
 
         // El inputActions se asigna mediante el Inspector (arrastrar InputSystem_Actions.asset).
         // Ya no intentamos Resources.Load para evitar errores de ruta.
@@ -168,9 +186,30 @@ public class PlayerController : MonoBehaviour
             isGrounded = Physics2D.Raycast(transform.position, Vector2.down, 0.1f + GetComponent<Collider2D>().bounds.extents.y, groundLayer);
         }
 
-        // Resetear flag de salto cuando volvemos a tocar el suelo.
+        // Coyote time / jump buffer / landing
         if (isGrounded && rb.linearVelocity.y <= 0.01f)
+        {
+            coyoteTimeCounter = coyoteTime;
             isJumping = false;
+        }
+        else
+        {
+            coyoteTimeCounter -= Time.deltaTime;
+        }
+
+        if (jumpPressed)
+        {
+            jumpBufferCounter = jumpBufferTime;
+            jumpPressed = false;
+        }
+        else
+        {
+            jumpBufferCounter -= Time.deltaTime;
+        }
+
+        if (!wasGrounded && isGrounded)
+            SpawnLandingDust();
+        wasGrounded = isGrounded;
 
         // Actualizar animador con parámetros básicos
         if (animator != null)
@@ -187,19 +226,16 @@ public class PlayerController : MonoBehaviour
 
         // Aplicar movimiento horizontal (velocidad en unidades/segundo)
         rb.linearVelocity = new Vector2(moveInput.x * moveSpeed, rb.linearVelocity.y);
+        if (spriteRenderer != null && Mathf.Abs(moveInput.x) > 0.01f)
+            spriteRenderer.flipX = moveInput.x < 0;
 
-        // Verificar si saltar (solo si está en suelo). Usamos el flag marcado
-        // por OnJumpPerformed en lugar de WasPressedThisFrame (que no es válido aquí).
-        if (isGrounded && jumpPressed && !isJumping)
+        // Salto con coyote time + jump buffer
+        if (jumpBufferCounter > 0f && coyoteTimeCounter > 0f && !isJumping)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
             isJumping = true;
-            jumpPressed = false;
-        }
-        // Si no está en suelo, descartamos el flag para evitar saltos "guardados".
-        else if (!isGrounded)
-        {
-            jumpPressed = false;
+            jumpBufferCounter = 0f;
+            coyoteTimeCounter = 0f;
         }
     }
 
@@ -224,8 +260,18 @@ public class PlayerController : MonoBehaviour
 
     private void OnMeleePerformed(InputAction.CallbackContext context)
     {
-        // Llamar al método de ataque melée
-        if (CanMove && Time.time >= lastMeleeTime + meleeCooldown)
+        if (!CanMove) return;
+        if (hasWeapon)
+        {
+            if (Time.time >= lastShootTime + shootCooldown)
+            {
+                PerformShoot();
+                lastShootTime = Time.time;
+            }
+            return;
+        }
+
+        if (Time.time >= lastMeleeTime + meleeCooldown)
         {
             PerformMeleeAttack();
             lastMeleeTime = Time.time;
@@ -263,6 +309,46 @@ public class PlayerController : MonoBehaviour
 
         // Notificar al Animator para la animación de ataque
         animator?.SetTrigger("PerformMelee");
+    }
+
+    public void EquipWeapon(string weaponName)
+    {
+        hasWeapon = true;
+        equippedWeaponName = weaponName;
+        Debug.Log("[PlayerController] Arma equipada: " + weaponName);
+    }
+
+    public void PerformShoot()
+    {
+        Vector2 dir = spriteRenderer != null && spriteRenderer.flipX ? Vector2.left : Vector2.right;
+        Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position + (Vector3)(dir * 0.8f);
+
+        GameObject bulletGO;
+        if (bulletPrefab != null)
+        {
+            bulletGO = Instantiate(bulletPrefab, spawnPos, Quaternion.identity);
+        }
+        else
+        {
+            bulletGO = new GameObject("Bullet_Runtime");
+            bulletGO.transform.position = spawnPos;
+            var sr = bulletGO.AddComponent<SpriteRenderer>();
+            sr.sprite = null;
+            sr.color = Color.yellow;
+            sr.sortingOrder = 20;
+            // sprite simple 1x1
+            var tex = Texture2D.whiteTexture;
+            sr.sprite = Sprite.Create(tex, new Rect(0,0,tex.width,tex.height), new Vector2(0.5f,0.5f), tex.width);
+            bulletGO.transform.localScale = Vector3.one * 0.2f;
+            var col2 = bulletGO.AddComponent<CircleCollider2D>();
+            col2.isTrigger = true;
+            col2.radius = 0.5f;
+            bulletGO.AddComponent<Bullet>();
+        }
+
+        var b = bulletGO.GetComponent<Bullet>();
+        if (b == null) b = bulletGO.AddComponent<Bullet>();
+        b.Init(dir, gameObject, bulletDamage);
     }
 
     // Dibujar el radio del ataque en el Editor para visualización
@@ -343,6 +429,17 @@ public class PlayerController : MonoBehaviour
         // Nota: esto es sencillo; en una versión completa podrías tener un speedBase separado.
         // Por ahora, el GameManager será el que llame a esto al transitar estados.
         Debug.Log($"[PlayerController] Velocidad ajustada a x{multiplier} (moveSpeed actual: {moveSpeed})");
+    }
+
+    private void SpawnLandingDust()
+    {
+        // Feedback simple de aterrizaje
+        var dust = new GameObject("DustFX");
+        dust.transform.position = transform.position + Vector3.down * 0.6f;
+        var sr = dust.AddComponent<SpriteRenderer>();
+        sr.color = new Color(1f, 1f, 1f, 0.6f);
+        sr.sortingOrder = 9;
+        Destroy(dust, 0.2f);
     }
 
     // --- Cleanup ---

@@ -17,18 +17,54 @@ public class EnemyHealth : HealthSystem
     [Tooltip("Tiempo en segundos que el enemigo permanece 'atacando' al contacto.")]
     [SerializeField] private float contactCooldown = 1f;
 
+    [Header("Configuración de Spawn")]
+    [Tooltip("Tiempo en segundos hasta que el enemigo se activa.")]
+    [SerializeField] private float spawnDelay = 6f;
+
+    [Tooltip("Tipo de cuerpo antes de activarse.")]
+    [SerializeField] private RigidbodyType2D initialBodyType = RigidbodyType2D.Kinematic;
+
     private float lastContactTime;
     private bool isPlayerInContact = false;
+    private bool isActive = true;
     private HealthSystem playerHealthSystem;
 
     protected override void Awake()
     {
         base.Awake();
+        rb = GetComponent<Rigidbody2D>();
+
+        if (spawnDelay > 0f)
+        {
+            isActive = false;
+            if (rb != null)
+            {
+                rb.bodyType = initialBodyType;
+                rb.gravityScale = 0f;
+                rb.linearVelocity = Vector2.zero;
+                rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+            }
+            Invoke(nameof(ActivateEnemy), spawnDelay);
+        }
+
         Debug.Log("[EnemyHealth] Componente HealthSystem heredado activado.");
+    }
+
+    private void ActivateEnemy()
+    {
+        isActive = true;
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.gravityScale = 3f;
+            rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+        }
+        Debug.Log("[EnemyHealth] Enemy activado después de " + spawnDelay + " segundos.");
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        if (!isActive) return;
         // Detectar cuando el jugador toca al enemigo
         if (other.CompareTag("Player"))
         {
@@ -49,6 +85,7 @@ public class EnemyHealth : HealthSystem
 
     private void Update()
     {
+        if (!isActive) return;
         // Infligir daño continuo al jugador si está en contacto y hay cooldown
         if (isPlayerInContact && Time.time >= lastContactTime + contactCooldown)
         {

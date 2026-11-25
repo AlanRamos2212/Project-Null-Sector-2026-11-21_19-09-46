@@ -38,7 +38,9 @@ public class HealthSystem : MonoBehaviour
     // Estado interno
     private float currentHealth;
     private bool isCritical = false;
-    private Rigidbody2D rb;
+    protected Rigidbody2D rb;
+    private SpriteRenderer spriteRenderer;
+    private Coroutine damageFlashRoutine;
 
     // Referencia al GameManager para notificar estado
     private GameManager gameManager;
@@ -46,6 +48,7 @@ public class HealthSystem : MonoBehaviour
     protected virtual void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
         currentHealth = maxHealth;
 
         // Buscar GameManager (puede venir de 00_Boot como DontDestroyOnLoad)
@@ -72,6 +75,7 @@ public class HealthSystem : MonoBehaviour
 
         currentHealth = Mathf.Max(0f, currentHealth - damageAmount);
         float currentPercentage = currentHealth / maxHealth;
+        TriggerDamageFlash();
 
         // Disparar evento de cambio de salud
         OnHealthChanged?.Invoke(currentPercentage);
@@ -217,5 +221,21 @@ public class HealthSystem : MonoBehaviour
         {
             player.SetMoveSpeedMultiplier(active ? criticalSpeedMultiplier : 1f);
         }
+    }
+
+    private void TriggerDamageFlash()
+    {
+        if (spriteRenderer == null) return;
+        if (damageFlashRoutine != null) StopCoroutine(damageFlashRoutine);
+        damageFlashRoutine = StartCoroutine(DamageFlash());
+    }
+
+    private System.Collections.IEnumerator DamageFlash()
+    {
+        Color original = spriteRenderer.color;
+        spriteRenderer.color = Color.white;
+        yield return new WaitForSeconds(0.08f);
+        if (spriteRenderer != null) spriteRenderer.color = original;
+        damageFlashRoutine = null;
     }
 }

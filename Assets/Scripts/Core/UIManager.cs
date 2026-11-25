@@ -14,6 +14,8 @@ public class UIManager : MonoBehaviour
     [Header("Referencias UI (asignar en Inspector)")]
     [Tooltip("Barra de salud UI - Image.fillAmount será modificado.")]
     [SerializeField] private Image healthBarImage;
+    [SerializeField] private Image healthBarFill;
+    [SerializeField] private Text healthText;
 
     [Tooltip("Texto que muestra la cantidad de rebotes restantes.")]
     [SerializeField] private Text rebootsText;
@@ -26,6 +28,11 @@ public class UIManager : MonoBehaviour
 
     [Tooltip("Material del Canvas que aplicará efecto glitch/CRT cuando el jugador esté crítico.")]
     [SerializeField] private Material criticalMaterial;
+
+    [Header("HUD / Lente")]
+    [SerializeField] private GameObject lensOverlay;
+    [SerializeField] private Text weaponText;
+    [SerializeField] private Text tutorialText;
 
     // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
     private HealthSystem healthSystem;
@@ -57,10 +64,10 @@ public class UIManager : MonoBehaviour
 
         // Buscar sistemas si no hay referencias directas
         if (healthSystem == null)
-            healthSystem = FindObjectOfType<HealthSystem>();
+            healthSystem = FindAnyObjectByType<HealthSystem>();
 
         if (gameManager == null)
-            gameManager = FindObjectOfType<GameManager>();
+            gameManager = FindAnyObjectByType<GameManager>();
 
         // Suscribirse a eventos si los sistemas existen
         if (healthSystem != null)
@@ -80,20 +87,15 @@ public class UIManager : MonoBehaviour
     /// <param name "percentage">Porcentaje de salud actual (0.0 a 1.0).</param>
     public void UpdateHealthUI(float percentage)
     {
-        if (healthBarImage != null)
+        float pct = Mathf.Clamp01(percentage);
+        Image fill = healthBarFill != null ? healthBarFill : healthBarImage;
+        if (fill != null)
         {
-            healthBarImage.fillAmount = percentage;
-            // Opcional: cambiar color cuando crítico
-            if (percentage < 0.3f)
-            {
-                // Ejemplo: ponerse rojo cuando bajo de 30%
-                healthBarImage.color = Color.red;
-            }
-            else
-            {
-                healthBarImage.color = Color.green;
-            }
+            fill.fillAmount = pct;
+            fill.color = pct < 0.3f ? new Color(1f, 0.25f, 0.25f) : new Color(0.2f, 0.9f, 0.45f);
         }
+        if (healthText != null)
+            healthText.text = $"HP {Mathf.RoundToInt(pct * 100f)}%";
 
         // Lógica adicional: activar material glitch si el sistema de shaders está activo
         if (criticalMaterial != null && percentage < 0.3f)
@@ -126,6 +128,30 @@ public class UIManager : MonoBehaviour
         {
             scoreText.text = "SCORE: " + score;
         }
+    }
+
+    public void UpdateWeaponUI(string weaponName)
+    {
+        if (weaponText != null)
+            weaponText.text = string.IsNullOrEmpty(weaponName) ? "ARMA: ---" : "ARMA: " + weaponName;
+    }
+
+    public void ShowTutorialMessage(string message, float duration = 3f)
+    {
+        if (tutorialText == null)
+        {
+            Debug.Log("[UIManager] " + message);
+            return;
+        }
+        tutorialText.gameObject.SetActive(true);
+        tutorialText.text = message;
+        CancelInvoke(nameof(HideTutorialMessage));
+        if (duration > 0f) Invoke(nameof(HideTutorialMessage), duration);
+    }
+
+    private void HideTutorialMessage()
+    {
+        if (tutorialText != null) tutorialText.gameObject.SetActive(false);
     }
 
     /// <summary>
