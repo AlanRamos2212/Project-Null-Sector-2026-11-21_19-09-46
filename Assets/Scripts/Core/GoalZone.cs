@@ -10,6 +10,7 @@ public class GoalZone : MonoBehaviour
     [SerializeField] private string sceneToLoad = "01_MainMenu";
     [SerializeField] private float delay = 1.5f;
     [SerializeField] private string message = "Zona completada. Volviendo al menú...";
+    [SerializeField] private bool triggerVictory = true;
 
     private bool triggered;
 
@@ -24,6 +25,14 @@ public class GoalZone : MonoBehaviour
         if (triggered || !other.CompareTag("Player")) return;
         triggered = true;
         Debug.Log($"[GoalZone] {message}");
+
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (triggerVictory && gm != null)
+        {
+            gm.RequestVictory();
+            return;
+        }
+
         if (!string.IsNullOrEmpty(sceneToLoad))
             Invoke(nameof(LoadScene), delay);
     }

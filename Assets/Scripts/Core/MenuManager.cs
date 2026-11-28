@@ -58,7 +58,7 @@ public class MenuManager : MonoBehaviour
         Debug.Log("[Menu] Nueva partida seleccionada.");
         // Aquí se podría pedir nombre de jugador, etc.
         // Cargar escena 02_SubnivelesCorp (tutorial/whitebox)
-        SceneManager.LoadScene(2); // Asumimos que 02_SubnivelesCorp es el índice 2
+        SceneManager.LoadScene("02_SubnivelesCorp");
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public class MenuManager : MonoBehaviour
         // }
         
         // Por mientras, cargar escena del tutorial como placeholder
-        SceneManager.LoadScene(2);
+        SceneManager.LoadScene("02_SubnivelesCorp");
     }
 
     /// <summary>

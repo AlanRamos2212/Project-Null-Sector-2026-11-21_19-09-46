@@ -28,6 +28,7 @@ public class EnemyHealth : HealthSystem
     private bool isPlayerInContact = false;
     private bool isActive = true;
     private HealthSystem playerHealthSystem;
+    public bool IsActive => isActive;
 
     protected override void Awake()
     {

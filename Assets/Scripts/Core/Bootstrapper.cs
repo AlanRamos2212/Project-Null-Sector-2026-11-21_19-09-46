@@ -50,24 +50,22 @@ public class Bootstrapper : MonoBehaviour
             DontDestroyOnLoad(hs.gameObject);
         }
 
-        // 3. Cargar la siguiente escena (MainMenu o 02_SubnivelesCorp)
-        // Para el slice académico, cargaremos el MainMenu después de un breve delay
-        Invoke("LoadMainMenu", 2f);
+        // 3. Cargar intro narrativa (luego va al menú principal)
+        Invoke(nameof(LoadStoryIntro), 2f);
     }
 
-    private void LoadMainMenu()
+    private void LoadStoryIntro()
     {
-        // Cargar la escena del menú principal
-        // Nota: la escena 01_MainMenu debe estar en la lista de Build Settings
-        int menuSceneIndex = 1; // Asumimos que 00_Boot es 0 y 01_MainMenu es 1
         if (SceneManager.GetActiveScene().buildIndex == 0)
         {
-            SceneManager.LoadScene(menuSceneIndex);
+            if (Application.CanStreamedLevelBeLoaded("00a_StoryIntro"))
+                SceneManager.LoadScene("00a_StoryIntro");
+            else
+                SceneManager.LoadScene("01_MainMenu");
         }
         else
         {
-            // Si ya estamos en otra escena, solo aseguramos que el GameManager persista
-            SceneManager.LoadScene(0); // Volver al boot o donde corresponda
+            SceneManager.LoadScene(0);
         }
     }
 

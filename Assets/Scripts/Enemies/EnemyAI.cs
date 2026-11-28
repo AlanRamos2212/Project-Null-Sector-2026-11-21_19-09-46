@@ -47,6 +47,11 @@ public class EnemyAI : MonoBehaviour
     private void FixedUpdate()
     {
         if (rb == null) return;
+        if (TryGetComponent<EnemyHealth>(out var enemyHealth) && !enemyHealth.IsActive)
+        {
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            return;
+        }
 
         if (player == null && Time.time >= lastPlayerResolveTime + playerResolveInterval)
         {

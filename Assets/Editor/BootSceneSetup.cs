@@ -52,6 +52,6 @@ public static class BootSceneSetup
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Selection.activeGameObject = go;
-        Debug.Log("[Setup] 00_Boot configurada. Flujo: 00_Boot -> 01_MainMenu (índice 1).");
+        Debug.Log("[Setup] 00_Boot configurada. Flujo: 00_Boot -> 00a_StoryIntro -> 01_MainMenu.");
     }
 }
