@@ -541,6 +541,7 @@ MonoBehaviour:
   maxHealth: 100
   criticalThreshold: 0.3
   criticalSpeedMultiplier: 0.7
+  playerController: {fileID: 0}
   contactDamage: 10
   contactCooldown: 1
   spawnDelay: 6
@@ -579,7 +580,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0, y: 0.11740625}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
@@ -589,7 +590,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 1.6}
+  m_Size: {x: 1, y: 1.3651876}
   m_EdgeRadius: 0
 --- !u!50 &132012670
 Rigidbody2D:
@@ -1118,6 +1119,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   moveSpeed: 6
+  baseMoveSpeed: 4
   jumpForce: 12
   groundLayer:
     serializedVersion: 2
@@ -1155,6 +1157,7 @@ MonoBehaviour:
   maxHealth: 100
   criticalThreshold: 0.3
   criticalSpeedMultiplier: 0.7
+  playerController: {fileID: 0}
 --- !u!95 &294501698
 Animator:
   serializedVersion: 7
@@ -2823,7 +2826,7 @@ Sprite:
         format: 0
         dimension: 0
       m_DataSize: 80
-      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf000000000000000000000000000000000000000000000000000000000000000000000000
+      _typelessdata: 000000bf0000003f000000000000003f0000003f00000000000000bf000000bf000000000000003f000000bf00000000000000000000803f0000803f0000803f00000000000000000000803f00000000
     m_Bindpose: []
     m_BlendShapes:
       vertices: []
@@ -2838,7 +2841,7 @@ Sprite:
       height: 1
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
-    settingsRaw: 3136
+    settingsRaw: 64
     uvTransform: {x: 1, y: 0.5, z: 1, w: 0.5}
     downscaleMultiplier: 1
   m_AtlasRD:
@@ -2985,7 +2988,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 42
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -3380,6 +3383,7 @@ MonoBehaviour:
   maxHealth: 100
   criticalThreshold: 0.3
   criticalSpeedMultiplier: 0.7
+  playerController: {fileID: 0}
   contactDamage: 10
   contactCooldown: 1
   spawnDelay: 6
@@ -3418,7 +3422,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0, y: 0.10063398}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
@@ -3428,7 +3432,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 1, y: 1.6}
+  m_Size: {x: 1, y: 1.3987322}
   m_EdgeRadius: 0
 --- !u!50 &819542488
 Rigidbody2D:
@@ -4499,6 +4503,8 @@ MonoBehaviour:
   scoreText: {fileID: 237544527}
   terminalMenuPanel: {fileID: 0}
   criticalMaterial: {fileID: 0}
+  gameOverPanel: {fileID: 0}
+  victoryPanel: {fileID: 0}
   lensOverlay: {fileID: 369514168}
   weaponText: {fileID: 1730740460}
   tutorialText: {fileID: 925072785}

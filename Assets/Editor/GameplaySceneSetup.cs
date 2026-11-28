@@ -162,7 +162,7 @@ public static class GameplaySceneSetup
         combatTutCol.isTrigger = true; combatTutCol.size = Vector2.one;
         var combatTutComp = combatTut.AddComponent<TutorialPrompt>();
         var combatTutSo = new SerializedObject(combatTutComp);
-        combatTutSo.FindProperty("message").stringValue = "Enemigo detectado. Usa Click izq / J para ataque melée.";
+        combatTutSo.FindProperty("message").stringValue = "Enemigo detectado. Usa Click izq para ataque melée.";
         combatTutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // Decoración / props
@@ -276,7 +276,7 @@ public static class GameplaySceneSetup
         weaponTutCol.isTrigger = true; weaponTutCol.size = Vector2.one;
         var weaponTutComp = weaponTut.AddComponent<TutorialPrompt>();
         var weaponTutSo = new SerializedObject(weaponTutComp);
-        weaponTutSo.FindProperty("message").stringValue = "Recoge el arma. Luego usa Click izq / J para disparar al objetivo.";
+        weaponTutSo.FindProperty("message").stringValue = "Recoge el arma. Luego usa Click izq para disparar al objetivo.";
         weaponTutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // Enemigo objetivo para disparo

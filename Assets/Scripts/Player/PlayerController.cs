@@ -14,10 +14,14 @@ public class PlayerController : MonoBehaviour
     [Header("Referencias")]
     private Rigidbody2D rb;
     private Animator animator;
+    private Collider2D col2D;
 
     [Header("Configuración de Movimiento")]
     [Tooltip("Velocidad base de caminata del androide.")]
     [SerializeField] private float moveSpeed = 4f;
+
+    [Tooltip("Velocidad base sin multiplicadores de estado.")]
+    [SerializeField] private float baseMoveSpeed = 4f;
 
     [Tooltip("Fuerza del salto. Ajustado según gravedad de la escena.")]
     [SerializeField] private float jumpForce = 10f;
@@ -105,6 +109,9 @@ public class PlayerController : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        col2D = GetComponent<Collider2D>();
+        if (col2D == null)
+            col2D = GetComponentInChildren<Collider2D>();
 
         // El inputActions se asigna mediante el Inspector (arrastrar InputSystem_Actions.asset).
         // Ya no intentamos Resources.Load para evitar errores de ruta.
@@ -188,7 +195,8 @@ public class PlayerController : MonoBehaviour
         else
         {
             // Fallback: simple raycast hacia abajo
-            isGrounded = Physics2D.Raycast(transform.position, Vector2.down, 0.1f + GetComponent<Collider2D>().bounds.extents.y, groundLayer);
+            float extentsY = col2D != null ? col2D.bounds.extents.y : 0.5f;
+            isGrounded = Physics2D.Raycast(transform.position, Vector2.down, 0.1f + extentsY, groundLayer);
         }
 
         // Coyote time / jump buffer / landing
@@ -301,7 +309,7 @@ public class PlayerController : MonoBehaviour
 
             // Intentar obtener el HealthSystem del enemigo golpeado
             HealthSystem enemyHealth = hit.GetComponent<HealthSystem>();
-            if (enemyHealth != null && enemyHealth != GetComponent<HealthSystem>())
+            if (enemyHealth != null)
             {
                 // Aplicar daño
                 enemyHealth.TakeDamage(meleeDamage);
@@ -379,6 +387,8 @@ public class PlayerController : MonoBehaviour
     /// <param "targetPosition">Posición objetivo en world space.</param>
     public void MoveTo(Vector2 targetPosition)
     {
+        if (rb == null) return;
+
         // Movimiento hacia un objetivo (puede ser usado por IA o auto-run segments)
         // Para este prototipo, solo apuntamos la velocidad directa
         rb.linearVelocity = (targetPosition - (Vector2)transform.position).normalized * moveSpeed;
@@ -390,6 +400,9 @@ public class PlayerController : MonoBehaviour
     public void StopMovement()
     {
         CanMove = false;
+
+        if (rb == null) return;
+
         rb.linearVelocity = Vector2.zero;
     }
 
@@ -430,7 +443,7 @@ public class PlayerController : MonoBehaviour
     /// <param "multiplier">Multiplicador de velocidad (1.0 normal, 0.7 crítico).</param>
     public void SetMoveSpeedMultiplier(float multiplier)
     {
-        moveSpeed = multiplier * 4f; // El speed base 4f lo recuperamos cuando sale del crítico
+        moveSpeed = multiplier * baseMoveSpeed; // El speed base lo recuperamos cuando sale del crítico
         // Nota: esto es sencillo; en una versión completa podrías tener un speedBase separado.
         // Por ahora, el GameManager será el que llame a esto al transitar estados.
         Debug.Log($"[PlayerController] Velocidad ajustada a x{multiplier} (moveSpeed actual: {moveSpeed})");

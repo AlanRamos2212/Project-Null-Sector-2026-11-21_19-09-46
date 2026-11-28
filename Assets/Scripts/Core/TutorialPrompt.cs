@@ -7,7 +7,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Collider2D))]
 public class TutorialPrompt : MonoBehaviour
 {
-    [SerializeField, TextArea] private string message = "Usa A/D para moverte, Espacio para saltar, J para atacar.";
+    [SerializeField, TextArea] private string message = "Usa A/D para moverte, Espacio para saltar, Click izq para atacar.";
     [SerializeField] private Text uiText;
     [SerializeField] private bool hideOnExit = true;
 
