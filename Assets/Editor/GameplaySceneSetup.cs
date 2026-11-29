@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using System.Collections.Generic;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
@@ -27,31 +28,14 @@ public static class GameplaySceneSetup
             scene = EditorSceneManager.OpenScene("Assets/Scenes/02_SubnivelesCorp.unity");
         }
 
-        if (GameObject.Find("Player") != null)
+        if (HasGeneratedContent(scene))
         {
             bool replace = EditorUtility.DisplayDialog(
                 "Setup Gameplay Scene",
-                "Ya existe un Player en la escena. ¿Recrear la base jugable?",
-                "Recrear", "Cancelar");
+                "Se encontraron objetos con nombres/prefijos reservados de esta plantilla. Se reemplazarán esos objetos y se eliminarán los componentes EnemyAI/EnemyHealth de 02 para garantizar una zona sin enemigos; guarda cualquier trabajo manual antes de continuar.",
+                "Reemplazar plantilla", "Cancelar");
             if (!replace) return;
-            // Limpieza simple de objetos conocidos
-            foreach (var name in new[] { "Player", "Ground", "Main Camera", "GameplayRoot", "Grid", "Tilemap", "Enemy_Dummy", "Enemy_Target", "Enemy_Guard", "Hazard_Pit", "Hazard_Pit_2", "GoalZone", "TutorialZone", "TutorialZone_Combat", "TutorialZone_Weapon", "WeaponPickup_1", "Checkpoint_1", "Checkpoint_2", "ZoneActivator_Combat", "ZoneActivator_Target", "ZoneActivator_Guard", "WP_A", "WP_B", "WP_Target_A", "WP_Target_B", "WP_Guard_A", "WP_Guard_B", "Platform_1", "Platform_2", "Platform_3", "Platform_4", "Platform_5", "Platform_6", "Platform_7", "Prop_Diamond_1", "Prop_Energy_1", "Prop_Diamond_2", "Prop_Shards_1", "Prop_Shards_2", "Prop_Diamond_3", "Prop_Energy_2", "Prop_Diamond_4", "Prop_Shards_3", "EventSystem", "HUDCanvas", "BG_Far", "BG_Mid", "BG_Near" })
-            {
-                int safety = 0;
-                GameObject go;
-                while ((go = GameObject.Find(name)) != null && safety++ < 20)
-                    Undo.DestroyObjectImmediate(go);
-            }
-            foreach (var p in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
-            {
-                if (p != null && p.gameObject.name.StartsWith("Prop_"))
-                    Undo.DestroyObjectImmediate(p.gameObject);
-            }
-            foreach (var p in Object.FindObjectsByType<BoxCollider2D>(FindObjectsInactive.Include))
-            {
-                if (p != null && p.gameObject.name.StartsWith("Platform_"))
-                    Undo.DestroyObjectImmediate(p.gameObject);
-            }
+            ClearGeneratedContent(scene);
         }
 
         var root = new GameObject("GameplayRoot");
@@ -111,11 +95,11 @@ public static class GameplaySceneSetup
         // Suelo y plataformas (colliders físicos invisibles + tiles visuales)
         var ground = new GameObject("Ground", typeof(BoxCollider2D));
         Undo.RegisterCreatedObjectUndo(ground, "Create Ground");
-        ground.transform.position = new Vector3(18f, -3f, 0);
-        ground.transform.localScale = new Vector3(60f, 1f, 1f);
+        ground.transform.position = new Vector3(34f, -3f, 0);
+        ground.transform.localScale = new Vector3(100f, 1f, 1f);
         ground.layer = groundLayer;
         ground.GetComponent<BoxCollider2D>().size = Vector2.one;
-        PaintRect(-12, -4, 60, 1);
+        PaintRect(-16, -4, 100, 1);
 
         CreatePlatformCollider("Platform_1", new Vector3(3.5f, -1f, 0), new Vector3(4f, 0.6f, 1f), groundLayer);
         PaintRect(2, -2, 4, 1);
@@ -131,6 +115,12 @@ public static class GameplaySceneSetup
         PaintRect(29, 0, 3, 1);
         CreatePlatformCollider("Platform_7", new Vector3(35f, -0.5f, 0), new Vector3(4f, 0.6f, 1f), groundLayer);
         PaintRect(33, -1, 4, 1);
+        CreatePlatformCollider("Platform_8", new Vector3(42f, 0.6f, 0), new Vector3(4f, 0.6f, 1f), groundLayer);
+        PaintRect(40, 0, 4, 1);
+        CreatePlatformCollider("Platform_9", new Vector3(50f, 1.1f, 0), new Vector3(4f, 0.6f, 1f), groundLayer);
+        PaintRect(48, 1, 4, 1);
+        CreatePlatformCollider("Platform_10", new Vector3(58f, -0.2f, 0), new Vector3(4f, 0.6f, 1f), groundLayer);
+        PaintRect(56, -1, 4, 1);
 
         // Hazard (zona de daño)
         var hazard = CreateSpriteBox("Hazard_Pit", new Vector3(10.5f, -2.4f, 0), new Vector3(2.5f, 0.4f, 1f), new Color(1f, 0.35f, 0.1f, 0.9f));
@@ -139,28 +129,31 @@ public static class GameplaySceneSetup
         hazardCol.size = Vector2.one;
         var hazardComp = hazard.AddComponent<Hazard>();
         var hazardSo = new SerializedObject(hazardComp);
-        hazardSo.FindProperty("damage").floatValue = 20f;
-        hazardSo.FindProperty("damageCooldown").floatValue = 1f;
+        hazardSo.FindProperty("damage").floatValue = 10f;
+        hazardSo.FindProperty("damageCooldown").floatValue = 1.25f;
         hazardSo.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardWarning("HazardWarning_Pit_1", new Vector3(10.5f, -2.08f, 0f), new Vector3(2.5f, 0.08f, 1f));
 
         var hazard2 = CreateSpriteBox("Hazard_Pit_2", new Vector3(27f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f, 0.35f, 0.1f, 0.9f));
         var hazard2Col = hazard2.AddComponent<BoxCollider2D>();
         hazard2Col.isTrigger = true; hazard2Col.size = Vector2.one;
         var hazard2Comp = hazard2.AddComponent<Hazard>();
         var hazard2So = new SerializedObject(hazard2Comp);
-        hazard2So.FindProperty("damage").floatValue = 20f;
-        hazard2So.FindProperty("damageCooldown").floatValue = 1f;
+        hazard2So.FindProperty("damage").floatValue = 10f;
+        hazard2So.FindProperty("damageCooldown").floatValue = 1.25f;
         hazard2So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardWarning("HazardWarning_Pit_2", new Vector3(27f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
         // Zona de meta
-        var goal = CreateSpriteBox("GoalZone", new Vector3(45f, -1.5f, 0), new Vector3(1.5f, 2.5f, 1f), new Color(0.2f, 1f, 0.5f, 0.25f));
+        var goal = CreateSpriteBox("GoalZone", new Vector3(65f, -1.5f, 0), new Vector3(1.5f, 2.5f, 1f), new Color(0.2f, 1f, 0.5f, 0.45f));
         var goalCol = goal.AddComponent<BoxCollider2D>();
         goalCol.isTrigger = true;
         goalCol.size = Vector2.one;
         var goalComp = goal.AddComponent<GoalZone>();
         var goalSo = new SerializedObject(goalComp);
         goalSo.FindProperty("sceneToLoad").stringValue = "03_SubnivelesCorp";
-        goalSo.FindProperty("message").stringValue = "Zona completada. Avanzando al siguiente subnivel...";
+        goalSo.FindProperty("delay").floatValue = 2f;
+        goalSo.FindProperty("message").stringValue = "Avanzando al siguiente subnivel.";
         goalSo.FindProperty("triggerVictory").boolValue = false;
         goalSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -175,13 +168,22 @@ public static class GameplaySceneSetup
         tutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // Tutorial combate
-        var combatTut = CreateSpriteBox("TutorialZone_Combat", new Vector3(2.5f, -1.5f, 0), new Vector3(2.5f, 2f, 1f), new Color(0.2f, 0.6f, 1f, 0.12f));
+        var combatTut = CreateSpriteBox("TutorialZone_Jump", new Vector3(2.5f, -1.5f, 0), new Vector3(2.5f, 2f, 1f), new Color(0.2f, 0.6f, 1f, 0.12f));
         var combatTutCol = combatTut.AddComponent<BoxCollider2D>();
         combatTutCol.isTrigger = true; combatTutCol.size = Vector2.one;
         var combatTutComp = combatTut.AddComponent<TutorialPrompt>();
         var combatTutSo = new SerializedObject(combatTutComp);
-        combatTutSo.FindProperty("message").stringValue = "Enemigo detectado. Usa Click izq para ataque melée.";
+        combatTutSo.FindProperty("message").stringValue = "Plataforma delante: salta con Espacio y ajusta el aterrizaje.";
         combatTutSo.ApplyModifiedPropertiesWithoutUndo();
+
+        var hazardTut = CreateSpriteBox("TutorialZone_Hazard", new Vector3(8.8f, -1.5f, 0), new Vector3(1.7f, 2f, 1f), new Color(1f, 0.65f, 0.1f, 0.14f));
+        var hazardTutCol = hazardTut.AddComponent<BoxCollider2D>();
+        hazardTutCol.isTrigger = true;
+        hazardTutCol.size = Vector2.one;
+        var hazardTutPrompt = hazardTut.AddComponent<TutorialPrompt>();
+        var hazardTutSo = new SerializedObject(hazardTutPrompt);
+        hazardTutSo.FindProperty("message").stringValue = "Peligro: las franjas naranjas dañan. Salta sobre ellas.";
+        hazardTutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // Decoración / props
         CreateProp("Prop_Diamond_1", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(3.5f, 0.0f, 0f), 6, 10, 0f, true);
@@ -266,7 +268,7 @@ public static class GameplaySceneSetup
         followSo.FindProperty("smoothTime").floatValue = 0.15f;
         followSo.FindProperty("useBounds").boolValue = true;
         followSo.FindProperty("minBounds").vector2Value = new Vector2(-5f, -2f);
-        followSo.FindProperty("maxBounds").vector2Value = new Vector2(48f, 6f);
+        followSo.FindProperty("maxBounds").vector2Value = new Vector2(68f, 6f);
         followSo.ApplyModifiedPropertiesWithoutUndo();
 
         // (sin enemigos en 02; se agregan en el siguiente subnivel)
@@ -283,23 +285,26 @@ public static class GameplaySceneSetup
         weaponTutCol.isTrigger = true; weaponTutCol.size = Vector2.one;
         var weaponTutComp = weaponTut.AddComponent<TutorialPrompt>();
         var weaponTutSo = new SerializedObject(weaponTutComp);
-        weaponTutSo.FindProperty("message").stringValue = "Recoge el arma. Luego usa Click izq para disparar al objetivo.";
+        weaponTutSo.FindProperty("message").stringValue = "Arma de emergencia recuperada; estará disponible en la siguiente zona.";
         weaponTutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // (sin enemigos en 02; se agregan en el siguiente subnivel)
 
         // Checkpoint intermedio
-        var checkpoint = CreateSpriteBox("Checkpoint_1", new Vector3(14.5f, -1.5f, 0f), new Vector3(1.2f, 2.2f, 1f), new Color(0.2f, 1f, 0.6f, 0.18f));
+        var checkpoint = CreateSpriteBox("Checkpoint_1", new Vector3(15.5f, -1.5f, 0f), new Vector3(1.2f, 2.2f, 1f), new Color(0.2f, 1f, 0.6f, 0.3f));
         var cpCol = checkpoint.AddComponent<BoxCollider2D>();
         cpCol.isTrigger = true; cpCol.size = Vector2.one;
         checkpoint.AddComponent<Checkpoint>();
 
         // (sin enemigos en 02; se agregan en el siguiente subnivel)
 
-        var checkpoint2 = CreateSpriteBox("Checkpoint_2", new Vector3(28.5f, -1.5f, 0f), new Vector3(1.2f, 2.2f, 1f), new Color(0.2f, 1f, 0.6f, 0.18f));
+        var checkpoint2 = CreateSpriteBox("Checkpoint_2", new Vector3(43.5f, -1.5f, 0f), new Vector3(1.2f, 2.2f, 1f), new Color(0.2f, 1f, 0.6f, 0.3f));
         var cp2Col = checkpoint2.AddComponent<BoxCollider2D>();
         cp2Col.isTrigger = true; cp2Col.size = Vector2.one;
         checkpoint2.AddComponent<Checkpoint>();
+
+        CreateProp("Prop_Diamond_5", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(50f, 1.8f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Energy_3", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(58f, 0.5f, 0f), 6, 0, 25f, true);
 
         // EventSystem para UI
         if (Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
@@ -327,6 +332,12 @@ public static class GameplaySceneSetup
         sr.sprite = CreateWhiteSprite();
         sr.color = color;
         return go;
+    }
+
+    private static void CreateHazardWarning(string name, Vector3 position, Vector3 scale)
+    {
+        var warning = CreateSpriteBox(name, position, scale, new Color(1f, 0.82f, 0.08f, 1f));
+        warning.GetComponent<SpriteRenderer>().sortingOrder = 3;
     }
 
     private static void CreatePlatform(string name, Vector3 pos, Vector3 scale, int layer)
@@ -518,9 +529,10 @@ public static class GameplaySceneSetup
         introSo.FindProperty("introText").objectReferenceValue = introText;
         introSo.ApplyModifiedPropertiesWithoutUndo();
 
-        var prompt = Object.FindAnyObjectByType<TutorialPrompt>();
-        if (prompt != null)
+        var prompts = Object.FindObjectsByType<TutorialPrompt>(FindObjectsInactive.Include);
+        foreach (var prompt in prompts)
         {
+            if (prompt == null || prompt.gameObject.scene != SceneManager.GetActiveScene()) continue;
             var pSo = new SerializedObject(prompt);
             pSo.FindProperty("uiText").objectReferenceValue = tutText;
             pSo.ApplyModifiedPropertiesWithoutUndo();
@@ -543,9 +555,9 @@ public static class GameplaySceneSetup
             p.Init(cam, multiplier, false, 0f);
         }
 
-        MakeLayer("BG_Far", new Color(0.07f, 0.10f, 0.16f, 1f), -30, new Vector2(0.1f, 0.05f), new Vector3(80f, 20f, 1f), 2f);
-        MakeLayer("BG_Mid", new Color(0.10f, 0.14f, 0.20f, 1f), -20, new Vector2(0.25f, 0.1f), new Vector3(70f, 12f, 1f), 0f);
-        MakeLayer("BG_Near", new Color(0.13f, 0.18f, 0.24f, 1f), -10, new Vector2(0.45f, 0.15f), new Vector3(60f, 8f, 1f), -1f);
+        MakeLayer("BG_Far", new Color(0.07f, 0.10f, 0.16f, 1f), -30, new Vector2(0.1f, 0.05f), new Vector3(120f, 20f, 1f), 2f);
+        MakeLayer("BG_Mid", new Color(0.10f, 0.14f, 0.20f, 1f), -20, new Vector2(0.25f, 0.1f), new Vector3(110f, 12f, 1f), 0f);
+        MakeLayer("BG_Near", new Color(0.13f, 0.18f, 0.24f, 1f), -10, new Vector2(0.45f, 0.15f), new Vector3(100f, 8f, 1f), -1f);
     }
 
     private static Sprite PickSolidTile(Sprite[] sprites)
@@ -615,5 +627,58 @@ public static class GameplaySceneSetup
             if (a is Sprite s) list.Add(s);
         list.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
         return list.ToArray();
+    }
+
+    private static bool HasGeneratedContent(Scene scene)
+    {
+        if (HasEnemyComponents(scene)) return true;
+
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+            if (go != null && go.scene == scene && IsGeneratedObjectName(go.name)) return true;
+        return false;
+    }
+
+    private static void ClearGeneratedContent(Scene scene)
+    {
+        var enemyObjects = new HashSet<GameObject>();
+        var enemyBrains = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Include);
+        foreach (var enemy in enemyBrains)
+            if (enemy != null && enemy.gameObject.scene == scene) enemyObjects.Add(enemy.gameObject);
+        var enemyHealth = Object.FindObjectsByType<EnemyHealth>(FindObjectsInactive.Include);
+        foreach (var enemy in enemyHealth)
+            if (enemy != null && enemy.gameObject.scene == scene) enemyObjects.Add(enemy.gameObject);
+        foreach (var enemyObject in enemyObjects)
+            if (enemyObject != null) Undo.DestroyObjectImmediate(enemyObject);
+
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+        {
+            if (go == null || go.scene != scene || !IsGeneratedObjectName(go.name)) continue;
+            Undo.DestroyObjectImmediate(go);
+        }
+    }
+
+    private static bool HasEnemyComponents(Scene scene)
+    {
+        var enemyBrains = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Include);
+        foreach (var enemy in enemyBrains)
+            if (enemy != null && enemy.gameObject.scene == scene) return true;
+        var enemyHealth = Object.FindObjectsByType<EnemyHealth>(FindObjectsInactive.Include);
+        foreach (var enemy in enemyHealth)
+            if (enemy != null && enemy.gameObject.scene == scene) return true;
+        return false;
+    }
+
+    private static bool IsGeneratedObjectName(string objectName)
+    {
+        return objectName == "GameplayRoot" || objectName == "Player" || objectName == "Ground" ||
+            objectName == "Main Camera" || objectName == "Grid" || objectName == "Tilemap" ||
+            objectName == "EventSystem" || objectName == "HUDCanvas" || objectName == "GoalZone" ||
+            objectName.StartsWith("Enemy_") || objectName.StartsWith("WP_") ||
+            objectName.StartsWith("Hazard_") || objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
+            objectName.StartsWith("Prop_") || objectName.StartsWith("TutorialZone") ||
+            objectName.StartsWith("WeaponPickup") || objectName.StartsWith("Checkpoint") ||
+            objectName.StartsWith("ZoneActivator") || objectName.StartsWith("BG_");
     }
 }

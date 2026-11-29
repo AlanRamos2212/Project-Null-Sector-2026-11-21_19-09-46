@@ -26,15 +26,14 @@ public static class GameplayScene03Setup
             else { scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); }
         }
 
-        if (GameObject.Find("Player") != null)
+        if (HasGeneratedContent(scene))
         {
-            bool replace = EditorUtility.DisplayDialog("Setup Gameplay Scene 03", "Ya existe un Player. ¿Recrear?", "Recrear", "Cancelar");
+            bool replace = EditorUtility.DisplayDialog(
+                "Setup Gameplay Scene 03",
+                "Se encontraron objetos con nombres/prefijos reservados de esta plantilla (por ejemplo, Player, Enemy_, Platform_ y HUDCanvas). Se reemplazarán esos objetos; guarda cualquier trabajo manual antes de continuar.",
+                "Reemplazar plantilla", "Cancelar");
             if (!replace) return;
-            foreach (var name in new[] { "Player","Ground","Main Camera","GameplayRoot","Grid","Tilemap","Enemy_A","Enemy_B","Enemy_C","GoalZone","Checkpoint_1","EventSystem","HUDCanvas","BG_Far","BG_Mid","BG_Near","WP_Enemy_A_A","WP_Enemy_A_B","WP_Enemy_B_A","WP_Enemy_B_B","WP_Enemy_C_A","WP_Enemy_C_B","Platform_1","Platform_2","Platform_3","Hazard_1","Prop_1","Prop_2","Prop_3" })
-            {
-                int safety = 0; GameObject go;
-                while ((go = GameObject.Find(name)) != null && safety++ < 20) Undo.DestroyObjectImmediate(go);
-            }
+            ClearGeneratedContent(scene);
         }
 
         int groundLayer = EnsureLayer("Ground");
@@ -53,42 +52,80 @@ public static class GameplayScene03Setup
 
         var ground = new GameObject("Ground", typeof(BoxCollider2D));
         Undo.RegisterCreatedObjectUndo(ground, "Create Ground");
-        ground.transform.position = new Vector3(14f, -3f, 0); ground.transform.localScale = new Vector3(50f, 1f, 1f);
+        ground.transform.position = new Vector3(58f, -3f, 0); ground.transform.localScale = new Vector3(148f, 1f, 1f);
         ground.layer = groundLayer; ground.GetComponent<BoxCollider2D>().size = Vector2.one;
-        PaintRect(-10, -4, 50, 1);
+        PaintRect(-16, -4, 148, 1);
 
-        CreatePlatform("Platform_1", new Vector3(4f, -1f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 2, -2, 4, 1);
-        CreatePlatform("Platform_2", new Vector3(11f, 0.2f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 9, 0, 4, 1);
-        CreatePlatform("Platform_3", new Vector3(20f, -0.5f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 18, -1, 4, 1);
+        CreatePlatform("Platform_1", new Vector3(8f, -0.8f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 6, -2, 4, 1);
+        CreatePlatform("Platform_2", new Vector3(16f, 0.5f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 14, 0, 4, 1);
+        CreatePlatform("Platform_3", new Vector3(28f, 1f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 26, 1, 5, 1);
+        CreatePlatform("Platform_4", new Vector3(40f, -0.3f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 38, -1, 4, 1);
+        CreatePlatform("Platform_5", new Vector3(52f, 0.8f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 50, 0, 5, 1);
+        CreatePlatform("Platform_6", new Vector3(66f, 1.2f, 0), new Vector3(4f, 0.6f, 1f), groundLayer, PaintRect, 64, 1, 4, 1);
+        CreatePlatform("Platform_7", new Vector3(80f, -0.2f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 78, -1, 5, 1);
+        CreatePlatform("Platform_8", new Vector3(95f, 0.9f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 93, 0, 5, 1);
+        CreatePlatform("Platform_9", new Vector3(108f, 0f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 106, -1, 5, 1);
 
-        var hazard = CreateBox("Hazard_1", new Vector3(15.5f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.35f,0.1f,0.9f));
+        var hazard = CreateBox("Hazard_1", new Vector3(33f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
         var hzCol = hazard.AddComponent<BoxCollider2D>(); hzCol.isTrigger = true; hzCol.size = Vector2.one;
-        var hz = hazard.AddComponent<Hazard>(); var hzSo = new SerializedObject(hz); hzSo.FindProperty("damage").floatValue = 20f; hzSo.FindProperty("damageCooldown").floatValue = 1f; hzSo.ApplyModifiedPropertiesWithoutUndo();
+        var hz = hazard.AddComponent<Hazard>(); var hzSo = new SerializedObject(hz); hzSo.FindProperty("damage").floatValue = 10f; hzSo.FindProperty("damageCooldown").floatValue = 1.25f; hzSo.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardWarning("HazardWarning_1", new Vector3(33f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
-        var goal = CreateBox("GoalZone", new Vector3(30f, -1.5f, 0), new Vector3(1.5f, 2.5f, 1f), new Color(0.2f,1f,0.5f,0.25f));
+        var hazard2 = CreateBox("Hazard_2", new Vector3(68f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
+        var hz2Col = hazard2.AddComponent<BoxCollider2D>(); hz2Col.isTrigger = true; hz2Col.size = Vector2.one;
+        var hz2 = hazard2.AddComponent<Hazard>(); var hz2So = new SerializedObject(hz2); hz2So.FindProperty("damage").floatValue = 10f; hz2So.FindProperty("damageCooldown").floatValue = 1.25f; hz2So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardWarning("HazardWarning_2", new Vector3(68f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
+
+        var hazard3 = CreateBox("Hazard_3", new Vector3(96f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
+        var hz3Col = hazard3.AddComponent<BoxCollider2D>(); hz3Col.isTrigger = true; hz3Col.size = Vector2.one;
+        var hz3 = hazard3.AddComponent<Hazard>(); var hz3So = new SerializedObject(hz3); hz3So.FindProperty("damage").floatValue = 10f; hz3So.FindProperty("damageCooldown").floatValue = 1.25f; hz3So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardWarning("HazardWarning_3", new Vector3(96f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
+
+        var arenaDoor = CreateBox("BossArenaPlaceholder", new Vector3(117f, -0.7f, 0f), new Vector3(2f, 4f, 1f), new Color(0.2f, 0.75f, 1f, 0.8f));
+        arenaDoor.GetComponent<SpriteRenderer>().sortingOrder = 4;
+        arenaDoor.AddComponent<BoxCollider2D>();
+        CreateArenaSign();
+        var goal = CreateBox("GoalZone", new Vector3(117f, -1.5f, 0), new Vector3(2.5f, 3f, 1f), new Color(0.2f,1f,0.5f,0.3f));
         var gcol = goal.AddComponent<BoxCollider2D>(); gcol.isTrigger = true; gcol.size = Vector2.one;
         var goalComp = goal.AddComponent<GoalZone>(); var goalSo = new SerializedObject(goalComp);
-        goalSo.FindProperty("sceneToLoad").stringValue = "01_MainMenu";
-        goalSo.FindProperty("message").stringValue = "Subnivel completado.";
+        goalSo.FindProperty("sceneToLoad").stringValue = string.Empty;
+        goalSo.FindProperty("delay").floatValue = 2.5f;
+        goalSo.FindProperty("message").stringValue = "Subnivel 03 despejado. El acceso a la arena del Golem queda reservado para la siguiente fase.";
         goalSo.FindProperty("triggerVictory").boolValue = true;
         goalSo.ApplyModifiedPropertiesWithoutUndo();
 
-        var checkpoint = CreateBox("Checkpoint_1", new Vector3(17f, -1.5f, 0f), new Vector3(1.2f, 2.2f, 1f), new Color(0.2f,1f,0.6f,0.18f));
-        var cpCol = checkpoint.AddComponent<BoxCollider2D>(); cpCol.isTrigger = true; cpCol.size = Vector2.one; checkpoint.AddComponent<Checkpoint>();
+        CreateCheckpoint("Checkpoint_1", new Vector3(13f, -1.5f, 0f));
+        CreateCheckpoint("Checkpoint_2", new Vector3(58f, -1.5f, 0f));
+        CreateCheckpoint("Checkpoint_3", new Vector3(100f, -1.5f, 0f));
 
-        CreateProp("Prop_1", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(4f, 0.1f, 0f), 10, 0f);
-        CreateProp("Prop_2", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(11f, 1.2f, 0f), 0, 25f);
-        CreateProp("Prop_3", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(20f, 0.6f, 0f), 10, 0f);
+        CreateProp("Prop_Diamond_1", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(28f, 1.7f, 0f), 10, 0f);
+        CreateProp("Prop_Energy_1", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(52f, 1.5f, 0f), 0, 20f);
+        CreateProp("Prop_Diamond_2", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(80f, 0.5f, 0f), 15, 0f);
+        CreateProp("Prop_Energy_2", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(108f, 0.8f, 0f), 0, 20f);
+
+        CreateTutorial("TutorialZone_Start", new Vector3(-0.5f, -1.5f, 0f), "A/D para moverte, Espacio para saltar. El click izquierdo dispara; los cristales suman score.");
+        CreateTutorial("TutorialZone_Combat", new Vector3(17f, -1.5f, 0f), "Contacto enemigo: retrocede y dispara desde una distancia segura.");
+        CreateTutorial("TutorialZone_Gauntlet", new Vector3(73f, -1.5f, 0f), "Tramo final: usa las plataformas y conserva energía para la salida.");
 
         var player = CreatePlayer(groundLayer);
-        CreateEnemy("Enemy_A", new Vector3(6f,-1.9f,0), new Vector3(5f,-1.9f,0), new Vector3(7.5f,-1.9f,0));
-        CreateEnemy("Enemy_B", new Vector3(13f,-1.9f,0), new Vector3(12f,-1.9f,0), new Vector3(14.5f,-1.9f,0));
-        CreateEnemy("Enemy_C", new Vector3(24f,-1.9f,0), new Vector3(22.5f,-1.9f,0), new Vector3(25.5f,-1.9f,0));
+        GameObject easyEnemy = CreateEnemy("Enemy_Easy_A", new Vector3(23f,-1.9f,0), new Vector3(21f,-1.9f,0), new Vector3(25f,-1.9f,0));
+        GameObject mediumEnemyA = CreateEnemy("Enemy_Medium_A", new Vector3(49f,-1.9f,0), new Vector3(47f,-1.9f,0), new Vector3(51f,-1.9f,0));
+        GameObject mediumEnemyB = CreateEnemy("Enemy_Medium_B", new Vector3(55f,-1.9f,0), new Vector3(53f,-1.9f,0), new Vector3(57f,-1.9f,0));
+        GameObject gauntletEnemyA = CreateEnemy("Enemy_Gauntlet_A", new Vector3(80f,-1.9f,0), new Vector3(77f,-1.9f,0), new Vector3(82f,-1.9f,0));
+        GameObject gauntletEnemyB = CreateEnemy("Enemy_Gauntlet_B", new Vector3(87f,-1.9f,0), new Vector3(84f,-1.9f,0), new Vector3(89f,-1.9f,0));
+        GameObject gauntletEnemyC = CreateEnemy("Enemy_Gauntlet_C", new Vector3(94f,-1.9f,0), new Vector3(91f,-1.9f,0), new Vector3(96f,-1.9f,0));
+
+        CreateWaveTrigger("WaveTrigger_Easy", new Vector3(18f, -1.5f, 0f), new[] { easyEnemy });
+        CreateWaveTrigger("WaveTrigger_Medium", new Vector3(44f, -1.5f, 0f), new[] { mediumEnemyA, mediumEnemyB });
+        CreateWaveTrigger("WaveTrigger_Gauntlet", new Vector3(74f, -1.5f, 0f), new[] { gauntletEnemyA, gauntletEnemyB, gauntletEnemyC });
 
         if (Object.FindAnyObjectByType<EventSystem>() == null)
             Undo.RegisterCreatedObjectUndo(new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule)), "Create EventSystem");
 
         CreateSimpleHUD();
+        BindTutorialPrompts(scene);
+        var uiManager = Object.FindAnyObjectByType<UIManager>();
+        if (uiManager != null) uiManager.UpdateWeaponUI("Pulse Blaster");
 
         var camGO = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
         Undo.RegisterCreatedObjectUndo(camGO, "Create Camera");
@@ -97,7 +134,7 @@ public static class GameplayScene03Setup
         var follow = camGO.AddComponent<CameraFollow>(); var fSo = new SerializedObject(follow);
         fSo.FindProperty("target").objectReferenceValue = player.transform; fSo.FindProperty("offset").vector3Value = new Vector3(0,1.5f,-10);
         fSo.FindProperty("smoothTime").floatValue = 0.15f; fSo.FindProperty("useBounds").boolValue = true;
-        fSo.FindProperty("minBounds").vector2Value = new Vector2(-5f,-2f); fSo.FindProperty("maxBounds").vector2Value = new Vector2(34f,6f);
+        fSo.FindProperty("minBounds").vector2Value = new Vector2(-5f,-2f); fSo.FindProperty("maxBounds").vector2Value = new Vector2(124f,6f);
         fSo.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -120,6 +157,95 @@ public static class GameplayScene03Setup
         return go;
     }
 
+    private static void CreateCheckpoint(string name, Vector3 position)
+    {
+        var checkpoint = CreateBox(name, position, new Vector3(1.2f, 2.2f, 1f), new Color(0.2f, 1f, 0.6f, 0.3f));
+        var collider = checkpoint.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        checkpoint.AddComponent<Checkpoint>();
+    }
+
+    private static void CreateHazardWarning(string name, Vector3 position, Vector3 scale)
+    {
+        var warning = CreateBox(name, position, scale, new Color(1f, 0.82f, 0.08f, 1f));
+        warning.GetComponent<SpriteRenderer>().sortingOrder = 3;
+    }
+
+    private static void CreateArenaSign()
+    {
+        var sign = new GameObject("BossArenaSign");
+        Undo.RegisterCreatedObjectUndo(sign, "Create boss arena sign");
+        sign.transform.position = new Vector3(117f, 2.2f, 0f);
+        var text = sign.AddComponent<TextMesh>();
+        text.text = "ARENA SELLADA";
+        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.fontSize = 36;
+        text.characterSize = 0.08f;
+        text.color = Color.white;
+        text.anchor = TextAnchor.MiddleCenter;
+        text.alignment = TextAlignment.Center;
+        var renderer = sign.GetComponent<MeshRenderer>();
+        if (renderer != null) renderer.sortingOrder = 10;
+    }
+
+    private static void CreateTutorial(string name, Vector3 position, string message)
+    {
+        var zone = CreateBox(name, position, new Vector3(2.7f, 2.5f, 1f), new Color(0.2f, 0.6f, 1f, 0.12f));
+        var collider = zone.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        var prompt = zone.AddComponent<TutorialPrompt>();
+        var serializedPrompt = new SerializedObject(prompt);
+        serializedPrompt.FindProperty("message").stringValue = message;
+        serializedPrompt.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void CreateWaveTrigger(string name, Vector3 position, GameObject[] targets)
+    {
+        var trigger = CreateBox(name, position, new Vector3(1.6f, 6f, 1f), new Color(0.2f, 0.65f, 1f, 0.08f));
+        var collider = trigger.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        var activator = trigger.AddComponent<ZoneActivator>();
+        var serializedActivator = new SerializedObject(activator);
+        var targetsProperty = serializedActivator.FindProperty("targets");
+        targetsProperty.arraySize = targets.Length;
+        for (int i = 0; i < targets.Length; i++)
+            targetsProperty.GetArrayElementAtIndex(i).objectReferenceValue = targets[i];
+        serializedActivator.FindProperty("oneShot").boolValue = true;
+        serializedActivator.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void BindTutorialPrompts(Scene scene)
+    {
+        Canvas canvas = null;
+        var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include);
+        foreach (var candidate in canvases)
+        {
+            if (candidate != null && candidate.gameObject.scene == scene && candidate.name == "HUDCanvas")
+            {
+                canvas = candidate;
+                break;
+            }
+        }
+        var tutorialText = canvas != null ? canvas.transform.Find("TutorialText")?.GetComponent<Text>() : null;
+        if (tutorialText == null)
+        {
+            Debug.LogWarning("[Setup 03] TutorialText was not created; tutorial triggers will log to the Console only.");
+            return;
+        }
+
+        var prompts = Object.FindObjectsByType<TutorialPrompt>(FindObjectsInactive.Include);
+        foreach (var prompt in prompts)
+        {
+            if (prompt == null || prompt.gameObject.scene != scene) continue;
+            var serializedPrompt = new SerializedObject(prompt);
+            serializedPrompt.FindProperty("uiText").objectReferenceValue = tutorialText;
+            serializedPrompt.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
     private static GameObject CreatePlayer(int groundLayer)
     {
         var player = new GameObject("Player"); Undo.RegisterCreatedObjectUndo(player, "Create Player");
@@ -139,12 +265,14 @@ public static class GameplayScene03Setup
         so.FindProperty("groundLayer").intValue = 1 << groundLayer;
         so.FindProperty("groundCheckPoint").objectReferenceValue = groundCheck.transform; so.FindProperty("groundCheckRadius").floatValue = 0.15f;
         so.FindProperty("meleeCheckTransform").objectReferenceValue = meleeCheck.transform; so.FindProperty("meleeCheckRadius").floatValue = 0.6f;
+        so.FindProperty("hasWeapon").boolValue = true;
+        so.FindProperty("equippedWeaponName").stringValue = "Pulse Blaster";
         if (inputAsset != null) so.FindProperty("inputActions").objectReferenceValue = inputAsset;
         so.ApplyModifiedPropertiesWithoutUndo();
         return player;
     }
 
-    private static void CreateEnemy(string name, Vector3 pos, Vector3 wpA, Vector3 wpB)
+    private static GameObject CreateEnemy(string name, Vector3 pos, Vector3 wpA, Vector3 wpB)
     {
         var enemy = new GameObject(name); Undo.RegisterCreatedObjectUndo(enemy, name);
         enemy.transform.position = pos;
@@ -154,12 +282,24 @@ public static class GameplayScene03Setup
         var rb = enemy.AddComponent<Rigidbody2D>(); rb.gravityScale = 3f; rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         var trig = enemy.AddComponent<BoxCollider2D>(); trig.size = new Vector2(1f,1.6f); trig.isTrigger = true;
         var phys = enemy.AddComponent<BoxCollider2D>(); phys.size = new Vector2(0.9f,1.55f); phys.isTrigger = false;
-        var health = enemy.AddComponent<EnemyHealth>(); var hSo = new SerializedObject(health); hSo.FindProperty("spawnDelay").floatValue = 0f; hSo.ApplyModifiedPropertiesWithoutUndo();
+        var health = enemy.AddComponent<EnemyHealth>();
+        var hSo = new SerializedObject(health);
+        hSo.FindProperty("maxHealth").floatValue = 80f;
+        hSo.FindProperty("contactDamage").floatValue = 8f;
+        hSo.FindProperty("contactCooldown").floatValue = 1.25f;
+        hSo.FindProperty("spawnDelay").floatValue = 0f;
+        hSo.ApplyModifiedPropertiesWithoutUndo();
         var ai = enemy.AddComponent<EnemyAI>();
         var a = new GameObject("WP_" + name + "_A"); a.transform.position = wpA; var b = new GameObject("WP_" + name + "_B"); b.transform.position = wpB;
         Undo.RegisterCreatedObjectUndo(a, "WP"); Undo.RegisterCreatedObjectUndo(b, "WP");
-        var aiSo = new SerializedObject(ai); var wps = aiSo.FindProperty("waypoints"); wps.arraySize = 2;
+        var aiSo = new SerializedObject(ai);
+        aiSo.FindProperty("detectionRadius").floatValue = 4.5f;
+        aiSo.FindProperty("patrolSpeed").floatValue = 1.5f;
+        aiSo.FindProperty("chaseSpeed").floatValue = 2.8f;
+        var wps = aiSo.FindProperty("waypoints"); wps.arraySize = 2;
         wps.GetArrayElementAtIndex(0).objectReferenceValue = a.transform; wps.GetArrayElementAtIndex(1).objectReferenceValue = b.transform; aiSo.ApplyModifiedPropertiesWithoutUndo();
+        enemy.SetActive(false);
+        return enemy;
     }
 
     private static void CreateProp(string name, string assetPath, Vector3 pos, int score, float heal)
@@ -191,12 +331,14 @@ public static class GameplayScene03Setup
         var scoreRt = score.rectTransform; scoreRt.anchorMin = new Vector2(1,1); scoreRt.anchorMax = new Vector2(1,1); scoreRt.pivot = new Vector2(1,1); scoreRt.anchoredPosition = new Vector2(-40,-40); scoreRt.sizeDelta = new Vector2(300,40);
         var reboots = CreateText(canvasGO.transform, "RebootsText", font, 24, TextAnchor.UpperLeft, new Color(1f,0.85f,0.35f), "REBOOTS: 3");
         var rRt = reboots.rectTransform; rRt.anchorMin = new Vector2(0,1); rRt.anchorMax = new Vector2(0,1); rRt.pivot = new Vector2(0,1); rRt.anchoredPosition = new Vector2(40,-82); rRt.sizeDelta = new Vector2(300,32);
+        var weapon = CreateText(canvasGO.transform, "WeaponText", font, 22, TextAnchor.UpperLeft, new Color(0.6f,0.85f,1f), "ARMA: PULSE BLASTER");
+        var wRt = weapon.rectTransform; wRt.anchorMin = new Vector2(0,1); wRt.anchorMax = new Vector2(0,1); wRt.pivot = new Vector2(0,1); wRt.anchoredPosition = new Vector2(40,-118); wRt.sizeDelta = new Vector2(360,32);
         var tut = CreateText(canvasGO.transform, "TutorialText", font, 28, TextAnchor.LowerCenter, Color.white, ""); var tutRt = tut.rectTransform;
         tutRt.anchorMin = new Vector2(0.5f,0); tutRt.anchorMax = new Vector2(0.5f,0); tutRt.pivot = new Vector2(0.5f,0); tutRt.anchoredPosition = new Vector2(0,50); tutRt.sizeDelta = new Vector2(1400,70); tut.gameObject.SetActive(false);
 
         var ui = canvasGO.AddComponent<UIManager>(); var uiSo = new SerializedObject(ui);
         uiSo.FindProperty("healthBarImage").objectReferenceValue = fillImg; uiSo.FindProperty("healthBarFill").objectReferenceValue = fillImg;
-        uiSo.FindProperty("healthText").objectReferenceValue = hp; uiSo.FindProperty("scoreText").objectReferenceValue = score; uiSo.FindProperty("rebootsText").objectReferenceValue = reboots; uiSo.FindProperty("tutorialText").objectReferenceValue = tut;
+        uiSo.FindProperty("healthText").objectReferenceValue = hp; uiSo.FindProperty("scoreText").objectReferenceValue = score; uiSo.FindProperty("rebootsText").objectReferenceValue = reboots; uiSo.FindProperty("weaponText").objectReferenceValue = weapon; uiSo.FindProperty("tutorialText").objectReferenceValue = tut;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -234,5 +376,35 @@ public static class GameplayScene03Setup
         var layersProp = tagManager.FindProperty("layers");
         for (int i = 8; i < layersProp.arraySize; i++) { var e = layersProp.GetArrayElementAtIndex(i); if (string.IsNullOrEmpty(e.stringValue)) { e.stringValue = layerName; tagManager.ApplyModifiedProperties(); return i; } }
         Debug.LogWarning("No free layer slot for " + layerName); return 0;
+    }
+
+    private static bool HasGeneratedContent(Scene scene)
+    {
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+            if (go != null && go.scene == scene && IsGeneratedObjectName(go.name)) return true;
+        return false;
+    }
+
+    private static void ClearGeneratedContent(Scene scene)
+    {
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+        {
+            if (go == null || go.scene != scene || !IsGeneratedObjectName(go.name)) continue;
+            Undo.DestroyObjectImmediate(go);
+        }
+    }
+
+    private static bool IsGeneratedObjectName(string objectName)
+    {
+        return objectName == "GameplayRoot" || objectName == "Player" || objectName == "Ground" ||
+            objectName == "Main Camera" || objectName == "Grid" || objectName == "Tilemap" ||
+            objectName == "EventSystem" || objectName == "HUDCanvas" || objectName == "GoalZone" ||
+            objectName == "BossArenaPlaceholder" || objectName == "BossArenaSign" || objectName.StartsWith("Enemy_") ||
+            objectName.StartsWith("WP_") || objectName.StartsWith("Hazard_") ||
+            objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
+            objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") ||
+            objectName.StartsWith("TutorialZone") || objectName.StartsWith("WaveTrigger_");
     }
 }

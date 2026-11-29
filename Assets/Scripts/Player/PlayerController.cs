@@ -160,6 +160,18 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    private void Start()
+    {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null && gm.HasWeapon && !hasWeapon)
+        {
+            EquipWeapon(gm.CurrentWeaponName);
+            var ui = FindAnyObjectByType<UIManager>();
+            ui?.UpdateWeaponUI(gm.CurrentWeaponName);
+            Debug.Log($"[WeaponPersist] PlayerController.Start reapplied '{gm.CurrentWeaponName}'");
+        }
+    }
+
     private void OnEnable()
     {
         // Asegurar que el rigidbody no duerma permanentemente
@@ -328,7 +340,8 @@ public class PlayerController : MonoBehaviour
     {
         hasWeapon = true;
         equippedWeaponName = weaponName;
-        Debug.Log("[PlayerController] Arma equipada: " + weaponName);
+        GameManager.Instance?.RegisterWeapon(weaponName);
+        Debug.Log($"[WeaponPersist] PlayerController.EquipWeapon: {weaponName} (GM={(GameManager.Instance!=null)})");
     }
 
     public void PerformShoot()

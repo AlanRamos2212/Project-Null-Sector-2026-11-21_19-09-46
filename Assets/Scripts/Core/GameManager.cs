@@ -36,6 +36,8 @@ public class GameManager : MonoBehaviour
     private bool hasInitialized = false;
     private int score = 0;
     public int Score => score;
+    public string CurrentWeaponName { get; private set; } = "";
+    public bool HasWeapon => !string.IsNullOrEmpty(CurrentWeaponName);
 
     // Eventos públicos para desacoplar UI de la lógica de partida.
     public event Action<int> OnScoreChanged;
@@ -156,6 +158,13 @@ public class GameManager : MonoBehaviour
         }
 
         uiManager = FindAnyObjectByType<UIManager>();
+        Debug.Log($"[WeaponPersist] OnSceneLoaded {scene.name}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
+        if (HasWeapon && playerController != null)
+        {
+            playerController.EquipWeapon(CurrentWeaponName);
+            uiManager?.UpdateWeaponUI(CurrentWeaponName);
+            Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' in {scene.name}");
+        }
         Debug.Log($"[GameManager] Escena cargada: {scene.name}. Estado actual: {CurrentState}");
     }
 
@@ -284,6 +293,13 @@ public class GameManager : MonoBehaviour
     {
         score += amount;
         OnScoreChanged?.Invoke(score);
+    }
+
+    public void RegisterWeapon(string weaponName)
+    {
+        if (string.IsNullOrEmpty(weaponName)) return;
+        CurrentWeaponName = weaponName;
+        Debug.Log($"[WeaponPersist] GameManager.RegisterWeapon: {CurrentWeaponName}");
     }
 
     /// <summary>

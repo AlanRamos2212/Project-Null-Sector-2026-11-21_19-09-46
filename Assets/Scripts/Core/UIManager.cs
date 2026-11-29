@@ -99,6 +99,13 @@ public class UIManager : MonoBehaviour
         UpdateHealthUI(1f); // Empezar con HP lleno
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
+        UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
+    }
+
+    private void Start()
+    {
+        if (gameManager == null) gameManager = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
     }
 
     /// <summary>
@@ -152,8 +159,40 @@ public class UIManager : MonoBehaviour
 
     public void UpdateWeaponUI(string weaponName)
     {
+        if (weaponText == null)
+        {
+            var go = GameObject.Find("WeaponText");
+            if (go != null) weaponText = go.GetComponent<Text>();
+        }
+
+        if (weaponText == null)
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+            {
+                var textGO = new GameObject("WeaponText", typeof(RectTransform), typeof(Text));
+                textGO.transform.SetParent(canvas.transform, false);
+                weaponText = textGO.GetComponent<Text>();
+                weaponText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (weaponText.font == null) weaponText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                weaponText.fontSize = 24;
+                weaponText.alignment = TextAnchor.UpperLeft;
+                weaponText.color = new Color(0.8f, 0.95f, 1f);
+                var rt = textGO.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1);
+                rt.pivot = new Vector2(0, 1); rt.anchoredPosition = new Vector2(40, -82); rt.sizeDelta = new Vector2(420, 32);
+            }
+        }
+
         if (weaponText != null)
+        {
             weaponText.text = string.IsNullOrEmpty(weaponName) ? "ARMA: ---" : "ARMA: " + weaponName;
+            Debug.Log($"[WeaponPersist] UIManager.UpdateWeaponUI: '{weaponText.text}' (weaponText={(weaponText!=null)})");
+        }
+        else
+        {
+            Debug.LogWarning("[WeaponPersist] UIManager.UpdateWeaponUI: weaponText missing and could not be created.");
+        }
     }
 
     public void ShowTutorialMessage(string message, float duration = 3f)

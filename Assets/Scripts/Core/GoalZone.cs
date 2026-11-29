@@ -25,11 +25,19 @@ public class GoalZone : MonoBehaviour
         if (triggered || !other.CompareTag("Player")) return;
         triggered = true;
         Debug.Log($"[GoalZone] {message}");
+        var ui = FindAnyObjectByType<UIManager>();
+        ui?.ShowTutorialMessage(message, delay);
 
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
-        if (triggerVictory && gm != null)
+        if (triggerVictory)
         {
-            gm.RequestVictory();
+            if (gm == null)
+            {
+                Debug.LogError("[GoalZone] GameManager not found; cannot complete victory.", this);
+                return;
+            }
+
+            Invoke(nameof(RequestVictory), Mathf.Max(0f, delay));
             return;
         }
 
@@ -43,5 +51,14 @@ public class GoalZone : MonoBehaviour
             SceneManager.LoadScene(sceneToLoad);
         else
             Debug.LogWarning($"[GoalZone] Escena '{sceneToLoad}' no encontrada en Build Settings.");
+    }
+
+    private void RequestVictory()
+    {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null)
+            gm.RequestVictory();
+        else
+            Debug.LogError("[GoalZone] GameManager not found; cannot complete victory.", this);
     }
 }
