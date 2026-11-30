@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -38,12 +40,29 @@ public class UIManager : MonoBehaviour
     [SerializeField] private Text weaponText;
     [SerializeField] private Text tutorialText;
 
+    [Header("La Voz / Consola")]
+    [SerializeField] private Text voiceText;
+    [SerializeField] private CanvasGroup voiceCanvasGroup;
+    [SerializeField] private int voiceMaxLines = 3;
+    [SerializeField] private float voiceFadeDuration = 0.35f;
+
+    [Header("Boss")]
+    [SerializeField] private GameObject bossHealthPanel;
+    [SerializeField] private Image bossHealthFill;
+    [SerializeField] private Text bossHealthText;
+    [SerializeField, Min(0.1f)] private float bossHealthBarSpeed = 1.8f;
+
     // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
     private HealthSystem healthSystem;
     private GameManager gameManager;
 
     // Estado interno
-    private float lastHealthPercentage = 1f;
+    private readonly List<string> voiceLines = new List<string>();
+    private Coroutine voiceRoutine;
+    private BossGolemController boundBoss;
+    private float bossHealthTarget = 1f;
+    private Coroutine panelPresentationRoutine;
+    private GameObject presentedEndPanel;
 
     // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
     public Transform CinemachineTarget { get; set; }
@@ -79,7 +98,7 @@ public class UIManager : MonoBehaviour
         }
 
         if (gameManager == null)
-            gameManager = FindAnyObjectByType<GameManager>();
+            gameManager = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
 
         // Suscribirse a eventos si los sistemas existen
         if (healthSystem != null)
@@ -95,6 +114,8 @@ public class UIManager : MonoBehaviour
             gameManager.OnVictory += OnVictoryHandler;
         }
 
+        EnsureEndPanels();
+
         // Inicializar UI desde el estado real del GameManager
         UpdateHealthUI(1f); // Empezar con HP lleno
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
@@ -104,8 +125,40 @@ public class UIManager : MonoBehaviour
 
     private void Start()
     {
-        if (gameManager == null) gameManager = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != gameManager)
+        {
+            if (gameManager != null)
+            {
+                gameManager.OnScoreChanged -= UpdateScoreUI;
+                gameManager.OnRebootsChanged -= UpdateRebootsUI;
+                gameManager.OnGameOver -= OnGameOverHandler;
+                gameManager.OnVictory -= OnVictoryHandler;
+            }
+            gameManager = gm;
+            if (gameManager != null)
+            {
+                gameManager.OnScoreChanged += UpdateScoreUI;
+                gameManager.OnRebootsChanged += UpdateRebootsUI;
+                gameManager.OnGameOver += OnGameOverHandler;
+                gameManager.OnVictory += OnVictoryHandler;
+            }
+        }
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
+        UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
+        UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
+        TryBindBoss();
+    }
+
+    private void Update()
+    {
+        if (bossHealthFill == null || !bossHealthFill.gameObject.activeInHierarchy) return;
+        bossHealthFill.fillAmount = Mathf.MoveTowards(bossHealthFill.fillAmount, bossHealthTarget,
+            bossHealthBarSpeed * Time.unscaledDeltaTime);
+        if (bossHealthFill.fillAmount <= 0.5f)
+            bossHealthFill.color = Color.Lerp(new Color(0.86f, 0.16f, 0.08f), new Color(1f, 0.42f, 0.06f), Mathf.PingPong(Time.unscaledTime * 0.7f, 1f));
+        else
+            bossHealthFill.color = new Color(0.86f, 0.16f, 0.08f);
     }
 
     /// <summary>
@@ -180,7 +233,15 @@ public class UIManager : MonoBehaviour
                 weaponText.color = new Color(0.8f, 0.95f, 1f);
                 var rt = textGO.GetComponent<RectTransform>();
                 rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1);
-                rt.pivot = new Vector2(0, 1); rt.anchoredPosition = new Vector2(40, -82); rt.sizeDelta = new Vector2(420, 32);
+                rt.pivot = new Vector2(0, 1);
+                float y = -118f;
+                if (rebootsText != null)
+                {
+                    var rrt = rebootsText.rectTransform;
+                    y = rrt.anchoredPosition.y - 34f;
+                }
+                rt.anchoredPosition = new Vector2(40, y);
+                rt.sizeDelta = new Vector2(420, 32);
             }
         }
 
@@ -213,6 +274,109 @@ public class UIManager : MonoBehaviour
         if (tutorialText != null) tutorialText.gameObject.SetActive(false);
     }
 
+    public void ShowVoiceMessage(string message, float duration = 4f)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        EnsureVoiceUI();
+        if (voiceText == null)
+        {
+            Debug.Log("[LA VOZ] " + message);
+            return;
+        }
+
+        voiceLines.Add("> " + message);
+        while (voiceLines.Count > Mathf.Max(1, voiceMaxLines))
+            voiceLines.RemoveAt(0);
+
+        voiceText.text = string.Join("\n", voiceLines);
+        if (voiceCanvasGroup != null) voiceCanvasGroup.alpha = 1f;
+        else
+        {
+            var c = voiceText.color;
+            c.a = 1f;
+            voiceText.color = c;
+        }
+
+        if (voiceRoutine != null) StopCoroutine(voiceRoutine);
+        voiceRoutine = StartCoroutine(VoiceFadeRoutine(duration));
+    }
+
+    private void EnsureVoiceUI()
+    {
+        if (voiceText != null) return;
+
+        var existing = GameObject.Find("VoiceConsoleText");
+        if (existing != null)
+        {
+            voiceText = existing.GetComponent<Text>();
+            voiceCanvasGroup = existing.GetComponent<CanvasGroup>();
+        }
+
+        if (voiceText == null)
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+
+            var panel = new GameObject("VoiceConsolePanel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            panel.transform.SetParent(canvas.transform, false);
+            var img = panel.GetComponent<Image>();
+            img.color = new Color(0f, 0f, 0f, 0.35f);
+            var panelRt = panel.GetComponent<RectTransform>();
+            panelRt.anchorMin = new Vector2(0f, 0f);
+            panelRt.anchorMax = new Vector2(0f, 0f);
+            panelRt.pivot = new Vector2(0f, 0f);
+            panelRt.anchoredPosition = new Vector2(40f, 40f);
+            panelRt.sizeDelta = new Vector2(760f, 110f);
+            voiceCanvasGroup = panel.GetComponent<CanvasGroup>();
+            voiceCanvasGroup.alpha = 1f;
+
+            var textGO = new GameObject("VoiceConsoleText", typeof(RectTransform), typeof(Text));
+            textGO.transform.SetParent(panel.transform, false);
+            voiceText = textGO.GetComponent<Text>();
+            voiceText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (voiceText.font == null) voiceText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            voiceText.fontSize = 22;
+            voiceText.alignment = TextAnchor.LowerLeft;
+            voiceText.color = new Color(0.2f, 1f, 0.35f, 1f);
+            voiceText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            voiceText.verticalOverflow = VerticalWrapMode.Overflow;
+            var textRt = textGO.GetComponent<RectTransform>();
+            textRt.anchorMin = Vector2.zero;
+            textRt.anchorMax = Vector2.one;
+            textRt.offsetMin = new Vector2(14f, 10f);
+            textRt.offsetMax = new Vector2(-14f, -10f);
+        }
+
+        if (voiceText != null && voiceCanvasGroup == null)
+            voiceCanvasGroup = voiceText.GetComponentInParent<CanvasGroup>();
+    }
+
+    private IEnumerator VoiceFadeRoutine(float duration)
+    {
+        float hold = Mathf.Max(0f, duration);
+        if (hold > 0f)
+            yield return new WaitForSecondsRealtime(hold);
+
+        float t = 0f;
+        float fade = Mathf.Max(0.01f, voiceFadeDuration);
+        while (t < fade)
+        {
+            t += Time.unscaledDeltaTime;
+            float a = Mathf.Lerp(1f, 0f, t / fade);
+            if (voiceCanvasGroup != null) voiceCanvasGroup.alpha = a;
+            else if (voiceText != null)
+            {
+                var c = voiceText.color; c.a = a; voiceText.color = c;
+            }
+            yield return null;
+        }
+
+        voiceLines.Clear();
+        if (voiceText != null) voiceText.text = "";
+        if (voiceCanvasGroup != null) voiceCanvasGroup.alpha = 0f;
+        voiceRoutine = null;
+    }
+
     /// <summary>
     /// Muestra u oculta el HUD principal.
     /// </summary>
@@ -240,8 +404,8 @@ public class UIManager : MonoBehaviour
 
     public void ShowGameOver(bool show)
     {
-        if (gameOverPanel != null)
-            gameOverPanel.SetActive(show);
+        EnsureEndPanels();
+        PresentEndPanel(gameOverPanel, show);
     }
 
     /// <summary>
@@ -249,8 +413,95 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void ShowVictory(bool show)
     {
-        if (victoryPanel != null)
-            victoryPanel.SetActive(show);
+        EnsureEndPanels();
+        PresentEndPanel(victoryPanel, show);
+    }
+
+    private void PresentEndPanel(GameObject panel, bool show)
+    {
+        if (panel == null) return;
+        if (!show)
+        {
+            panel.SetActive(false);
+            return;
+        }
+
+        if (panel.activeSelf && presentedEndPanel == panel && panelPresentationRoutine != null)
+            return;
+        panel.SetActive(true);
+        var group = panel.GetComponent<CanvasGroup>();
+        if (group == null) group = panel.AddComponent<CanvasGroup>();
+        if (panelPresentationRoutine != null) StopCoroutine(panelPresentationRoutine);
+        presentedEndPanel = panel;
+        panelPresentationRoutine = StartCoroutine(FadeEndPanel(group, panel.transform));
+    }
+
+    private IEnumerator FadeEndPanel(CanvasGroup group, Transform panelTransform)
+    {
+        group.alpha = 0f;
+        panelTransform.localScale = Vector3.one * 0.94f;
+        const float duration = 0.32f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            group.alpha = t;
+            panelTransform.localScale = Vector3.one * Mathf.Lerp(0.94f, 1f, t);
+            yield return null;
+        }
+        group.alpha = 1f;
+        panelTransform.localScale = Vector3.one;
+        panelPresentationRoutine = null;
+    }
+
+    private void EnsureEndPanels()
+    {
+        if (gameOverPanel == null)
+            gameOverPanel = FindOrCreateEndPanel("GameOverPanel", "SISTEMA INACTIVO\nReinicios agotados");
+        if (victoryPanel == null)
+            victoryPanel = FindOrCreateEndPanel("VictoryPanel", "GOLEM NEUTRALIZADO\nSector asegurado");
+    }
+
+    private GameObject FindOrCreateEndPanel(string panelName, string panelMessage)
+    {
+        Transform existing = transform.Find(panelName);
+        if (existing != null)
+            return existing.gameObject;
+
+        var panel = new GameObject(panelName, typeof(RectTransform), typeof(Image));
+        panel.transform.SetParent(transform, false);
+        var background = panel.GetComponent<Image>();
+        background.color = new Color(0.015f, 0.025f, 0.04f, 0.88f);
+        background.raycastTarget = true;
+
+        var panelRect = panel.GetComponent<RectTransform>();
+        panelRect.anchorMin = Vector2.zero;
+        panelRect.anchorMax = Vector2.one;
+        panelRect.offsetMin = Vector2.zero;
+        panelRect.offsetMax = Vector2.zero;
+
+        var labelObject = new GameObject(panelName + "Text", typeof(RectTransform), typeof(Text));
+        labelObject.transform.SetParent(panel.transform, false);
+        var label = labelObject.GetComponent<Text>();
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (label.font == null) label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        label.fontSize = 46;
+        label.fontStyle = FontStyle.Bold;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+        label.text = panelMessage;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+
+        var labelRect = label.rectTransform;
+        labelRect.anchorMin = new Vector2(0.1f, 0.25f);
+        labelRect.anchorMax = new Vector2(0.9f, 0.75f);
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+
+        panel.SetActive(false);
+        return panel;
     }
 
     private void OnGameOverHandler()
@@ -299,6 +550,7 @@ public class UIManager : MonoBehaviour
     /// </summary>
     private void OnDestroy()
     {
+        UnbindBoss();
         if (healthSystem != null)
         {
             healthSystem.OnHealthChanged -= UpdateHealthUI;
@@ -310,5 +562,99 @@ public class UIManager : MonoBehaviour
             gameManager.OnGameOver -= OnGameOverHandler;
             gameManager.OnVictory -= OnVictoryHandler;
         }
+    }
+
+    public void TryBindBoss()
+    {
+        if (boundBoss != null) return;
+        var boss = Object.FindAnyObjectByType<BossGolemController>();
+        if (boss != null) BindBoss(boss);
+    }
+
+    public void BindBoss(BossGolemController boss)
+    {
+        if (boss == null) return;
+        if (boundBoss == boss) return;
+        UnbindBoss();
+        EnsureBossHealthPanel();
+        boundBoss = boss;
+        boundBoss.OnBossHealthChanged += UpdateBossHealthUI;
+        boundBoss.OnBossDefeated += HandleBossDefeated;
+        if (bossHealthPanel != null) bossHealthPanel.SetActive(true);
+        UpdateBossHealthUI(1f);
+    }
+
+    private void UnbindBoss()
+    {
+        if (boundBoss == null) return;
+        boundBoss.OnBossHealthChanged -= UpdateBossHealthUI;
+        boundBoss.OnBossDefeated -= HandleBossDefeated;
+        boundBoss = null;
+    }
+
+    private void UpdateBossHealthUI(float pct)
+    {
+        bossHealthTarget = Mathf.Clamp01(pct);
+        if (bossHealthText != null) bossHealthText.text = $"MECHA-STONE GOLEM   {Mathf.RoundToInt(bossHealthTarget * 100f)}%";
+        if (bossHealthPanel != null) bossHealthPanel.SetActive(true);
+    }
+
+    private void HandleBossDefeated()
+    {
+        if (bossHealthPanel != null) bossHealthPanel.SetActive(false);
+    }
+
+    private void EnsureBossHealthPanel()
+    {
+        if (bossHealthPanel != null && bossHealthFill != null && bossHealthText != null) return;
+        Transform existing = transform.Find("BossHealthPanel");
+        if (existing != null)
+        {
+            bossHealthPanel = existing.gameObject;
+            bossHealthFill = existing.Find("BossHealthFill")?.GetComponent<Image>();
+            bossHealthText = existing.Find("BossHealthText")?.GetComponent<Text>();
+        }
+        if (bossHealthPanel == null)
+        {
+            bossHealthPanel = new GameObject("BossHealthPanel", typeof(RectTransform), typeof(Image));
+            bossHealthPanel.transform.SetParent(transform, false);
+            var panelRect = bossHealthPanel.GetComponent<RectTransform>();
+            panelRect.anchorMin = new Vector2(0.5f, 1f);
+            panelRect.anchorMax = new Vector2(0.5f, 1f);
+            panelRect.pivot = new Vector2(0.5f, 1f);
+            panelRect.anchoredPosition = new Vector2(0f, -36f);
+            panelRect.sizeDelta = new Vector2(620f, 48f);
+            bossHealthPanel.GetComponent<Image>().color = new Color(0.025f, 0.035f, 0.05f, 0.9f);
+
+            var fillObject = new GameObject("BossHealthFill", typeof(RectTransform), typeof(Image));
+            fillObject.transform.SetParent(bossHealthPanel.transform, false);
+            bossHealthFill = fillObject.GetComponent<Image>();
+            bossHealthFill.type = Image.Type.Filled;
+            bossHealthFill.fillMethod = Image.FillMethod.Horizontal;
+            bossHealthFill.fillAmount = 1f;
+            bossHealthFill.color = new Color(0.86f, 0.16f, 0.08f);
+            var fillRect = fillObject.GetComponent<RectTransform>();
+            fillRect.anchorMin = new Vector2(0f, 0f);
+            fillRect.anchorMax = new Vector2(1f, 0.34f);
+            fillRect.offsetMin = new Vector2(4f, 4f);
+            fillRect.offsetMax = new Vector2(-4f, -2f);
+
+            var textObject = new GameObject("BossHealthText", typeof(RectTransform), typeof(Text));
+            textObject.transform.SetParent(bossHealthPanel.transform, false);
+            bossHealthText = textObject.GetComponent<Text>();
+            bossHealthText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (bossHealthText.font == null) bossHealthText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            bossHealthText.fontSize = 18;
+            bossHealthText.fontStyle = FontStyle.Bold;
+            bossHealthText.alignment = TextAnchor.MiddleCenter;
+            bossHealthText.color = Color.white;
+            bossHealthText.text = "MECHA-STONE GOLEM   100%";
+            var textRect = textObject.GetComponent<RectTransform>();
+            textRect.anchorMin = new Vector2(0f, 0.38f);
+            textRect.anchorMax = new Vector2(1f, 1f);
+            textRect.offsetMin = new Vector2(6f, 0f);
+            textRect.offsetMax = new Vector2(-6f, 0f);
+        }
+        bossHealthPanel.SetActive(false);
     }
 }

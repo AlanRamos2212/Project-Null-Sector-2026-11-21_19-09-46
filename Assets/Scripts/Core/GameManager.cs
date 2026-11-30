@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using System.Collections;
 using System.Collections.Generic;
 using System;
 
@@ -29,7 +30,7 @@ public class GameManager : MonoBehaviour
     public PlayerController playerController;
     public HealthSystem healthSystem;
     // SaveSystem no es MonoBehaviour: se crea por código, no se asigna en Inspector.
-    public SaveSystem saveSystem;
+    [System.NonSerialized] public SaveSystem saveSystem;
     public UIManager uiManager;
 
     // Flag para controlar si el GameManager ya inició
@@ -161,15 +162,31 @@ public class GameManager : MonoBehaviour
 
         uiManager = FindAnyObjectByType<UIManager>();
         Debug.Log($"[WeaponPersist] OnSceneLoaded {scene.name}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
-        if (HasWeapon && playerController != null)
-        {
-            playerController.EquipWeapon(CurrentWeaponName);
-            uiManager?.UpdateWeaponUI(CurrentWeaponName);
-            Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' in {scene.name}");
-        }
+        if (HasWeapon)
+            StartCoroutine(ReapplyWeaponNextFrame(scene.name));
         PlayMusicForScene(scene);
 
         Debug.Log($"[GameManager] Escena cargada: {scene.name}. Estado actual: {CurrentState}");
+    }
+
+    private IEnumerator ReapplyWeaponNextFrame(string sceneName)
+    {
+        yield return null; // wait one frame for Start() on scene objects
+        if (!HasWeapon) yield break;
+
+        if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
+        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
+
+        Debug.Log($"[WeaponPersist] ReapplyWeaponNextFrame {sceneName}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
+        if (playerController != null)
+        {
+            playerController.EquipWeapon(CurrentWeaponName);
+            Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' to player in {sceneName}");
+        }
+        if (uiManager != null)
+        {
+            uiManager.UpdateWeaponUI(CurrentWeaponName);
+        }
     }
 
     private static void PlayMusicForScene(Scene scene)

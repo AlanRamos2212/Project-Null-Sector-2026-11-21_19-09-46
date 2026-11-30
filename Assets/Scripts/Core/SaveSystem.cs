@@ -42,9 +42,6 @@ public class SaveSystem
     private const string defaultSavePath = "/savefile.json";
     private string savePath;
 
-    // La ranura actual de guardado (0 = ranura principal)
-    private int currentSlot = 0;
-
     public SaveSystem()
     {
         // Construir la ruta completa: Application.persistentDataPath + nombre de archivo

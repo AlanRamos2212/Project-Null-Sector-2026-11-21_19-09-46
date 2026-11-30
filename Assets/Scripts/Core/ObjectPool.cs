@@ -14,9 +14,6 @@ public class ObjectPool<T> where T : Component
     [Tooltip("Prefab base a instanciar del pool.")]
     [SerializeField] private T prefab;
 
-    [Tooltip("Cantidad inicial de objetos en el pool.")]
-    [SerializeField] private int initialSize = 20;
-
     [Tooltip("Máximo de objetos que pueden existir simultáneamente.")]
     [SerializeField] private int maxSize = 50;
 

@@ -85,13 +85,16 @@ public static class GameplayScene03Setup
         arenaDoor.GetComponent<SpriteRenderer>().sortingOrder = 4;
         arenaDoor.AddComponent<BoxCollider2D>();
         CreateArenaSign();
+        CreateSparkEmitter("SparkEmitter_03_A", new Vector3(34f, 1.5f, 0f));
+        CreateSparkEmitter("SparkEmitter_03_B", new Vector3(70f, 1.8f, 0f));
+        CreateSparkEmitter("SparkEmitter_03_C", new Vector3(110f, 2.0f, 0f));
         var goal = CreateBox("GoalZone", new Vector3(117f, -1.5f, 0), new Vector3(2.5f, 3f, 1f), new Color(0.2f,1f,0.5f,0.3f));
         var gcol = goal.AddComponent<BoxCollider2D>(); gcol.isTrigger = true; gcol.size = Vector2.one;
         var goalComp = goal.AddComponent<GoalZone>(); var goalSo = new SerializedObject(goalComp);
-        goalSo.FindProperty("sceneToLoad").stringValue = string.Empty;
-        goalSo.FindProperty("delay").floatValue = 2.5f;
-        goalSo.FindProperty("message").stringValue = "Subnivel 03 despejado. El acceso a la arena del Golem queda reservado para la siguiente fase.";
-        goalSo.FindProperty("triggerVictory").boolValue = true;
+        goalSo.FindProperty("sceneToLoad").stringValue = "04_BossArena";
+        goalSo.FindProperty("delay").floatValue = 1.5f;
+        goalSo.FindProperty("message").stringValue = "Subnivel 03 despejado. Acceso a arena del Golem autorizado.";
+        goalSo.FindProperty("triggerVictory").boolValue = false;
         goalSo.ApplyModifiedPropertiesWithoutUndo();
 
         CreateCheckpoint("Checkpoint_1", new Vector3(13f, -1.5f, 0f));
@@ -107,13 +110,18 @@ public static class GameplayScene03Setup
         CreateTutorial("TutorialZone_Combat", new Vector3(17f, -1.5f, 0f), "Contacto enemigo: retrocede y dispara desde una distancia segura.");
         CreateTutorial("TutorialZone_Gauntlet", new Vector3(73f, -1.5f, 0f), "Tramo final: usa las plataformas y conserva energía para la salida.");
 
+        CreateVoiceZone("VoiceZone_Intro", new Vector3(2f, -1.5f, 0f), "LA VOZ: Señal inestable... NULL-13, mantén el pulso.", 4.5f);
+        CreateVoiceZone("VoiceZone_Combat", new Vector3(20f, -1.5f, 0f), "LA VOZ: Contactos hostiles detectados. Dispara antes de que te alcancen.", 4.5f);
+        CreateVoiceZone("VoiceZone_Gauntlet", new Vector3(76f, -1.5f, 0f), "LA VOZ: El corredor se estrecha. No desperdicies energía.", 4.5f);
+        CreateVoiceZone("VoiceZone_Arena", new Vector3(112f, -1.5f, 0f), "LA VOZ: La arena espera. Algo grande se mueve detrás de la puerta.", 5f);
+
         var player = CreatePlayer(groundLayer);
-        GameObject easyEnemy = CreateEnemy("Enemy_Easy_A", new Vector3(23f,-1.9f,0), new Vector3(21f,-1.9f,0), new Vector3(25f,-1.9f,0));
-        GameObject mediumEnemyA = CreateEnemy("Enemy_Medium_A", new Vector3(49f,-1.9f,0), new Vector3(47f,-1.9f,0), new Vector3(51f,-1.9f,0));
-        GameObject mediumEnemyB = CreateEnemy("Enemy_Medium_B", new Vector3(55f,-1.9f,0), new Vector3(53f,-1.9f,0), new Vector3(57f,-1.9f,0));
-        GameObject gauntletEnemyA = CreateEnemy("Enemy_Gauntlet_A", new Vector3(80f,-1.9f,0), new Vector3(77f,-1.9f,0), new Vector3(82f,-1.9f,0));
-        GameObject gauntletEnemyB = CreateEnemy("Enemy_Gauntlet_B", new Vector3(87f,-1.9f,0), new Vector3(84f,-1.9f,0), new Vector3(89f,-1.9f,0));
-        GameObject gauntletEnemyC = CreateEnemy("Enemy_Gauntlet_C", new Vector3(94f,-1.9f,0), new Vector3(91f,-1.9f,0), new Vector3(96f,-1.9f,0));
+        GameObject easyEnemy = CreateEnemy("Enemy_Easy_A", new Vector3(23f,-1.9f,0), new Vector3(21f,-1.9f,0), new Vector3(25f,-1.9f,0), 60f, 6f, 4f, 1.3f, 2.4f);
+        GameObject mediumEnemyA = CreateEnemy("Enemy_Medium_A", new Vector3(49f,-1.9f,0), new Vector3(47f,-1.9f,0), new Vector3(51f,-1.9f,0), 80f, 8f, 4.8f, 1.5f, 2.8f);
+        GameObject mediumEnemyB = CreateEnemy("Enemy_Medium_B", new Vector3(55f,-1.9f,0), new Vector3(53f,-1.9f,0), new Vector3(57f,-1.9f,0), 80f, 8f, 4.8f, 1.5f, 2.8f);
+        GameObject gauntletEnemyA = CreateEnemy("Enemy_Gauntlet_A", new Vector3(80f,-1.9f,0), new Vector3(77f,-1.9f,0), new Vector3(82f,-1.9f,0), 90f, 10f, 5f, 1.6f, 3f);
+        GameObject gauntletEnemyB = CreateEnemy("Enemy_Gauntlet_B", new Vector3(87f,-1.9f,0), new Vector3(84f,-1.9f,0), new Vector3(89f,-1.9f,0), 90f, 10f, 5f, 1.6f, 3f);
+        GameObject gauntletEnemyC = CreateEnemy("Enemy_Gauntlet_C", new Vector3(94f,-1.9f,0), new Vector3(91f,-1.9f,0), new Vector3(96f,-1.9f,0), 100f, 10f, 5.2f, 1.7f, 3.2f);
 
         CreateWaveTrigger("WaveTrigger_Easy", new Vector3(18f, -1.5f, 0f), new[] { easyEnemy });
         CreateWaveTrigger("WaveTrigger_Medium", new Vector3(44f, -1.5f, 0f), new[] { mediumEnemyA, mediumEnemyB });
@@ -191,6 +199,33 @@ public static class GameplayScene03Setup
         if (renderer != null) renderer.sortingOrder = 10;
     }
 
+    private static void CreateSparkEmitter(string name, Vector3 pos)
+    {
+        var go = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(go, name);
+        go.transform.position = pos;
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.startLifetime = 0.6f;
+        main.startSpeed = 1.2f;
+        main.startSize = 0.045f;
+        main.startColor = new Color(1f, 0.65f, 0.25f, 0.85f);
+        main.maxParticles = 24;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        var emission = ps.emission; emission.rateOverTime = 6f;
+        var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 18f; shape.radius = 0.08f;
+        var colLife = ps.colorOverLifetime; colLife.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(new Color(1f,0.85f,0.35f), 0f), new GradientColorKey(new Color(1f,0.35f,0.1f), 1f) },
+            new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0f, 1f) });
+        colLife.color = grad;
+        var renderer = go.GetComponent<ParticleSystemRenderer>(); renderer.sortingOrder = 15;
+        var shader = Shader.Find("Sprites/Default"); if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (shader != null) renderer.material = new Material(shader);
+    }
+
     private static void CreateTutorial(string name, Vector3 position, string message)
     {
         var zone = CreateBox(name, position, new Vector3(2.7f, 2.5f, 1f), new Color(0.2f, 0.6f, 1f, 0.12f));
@@ -201,6 +236,20 @@ public static class GameplayScene03Setup
         var serializedPrompt = new SerializedObject(prompt);
         serializedPrompt.FindProperty("message").stringValue = message;
         serializedPrompt.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void CreateVoiceZone(string name, Vector3 position, string message, float duration = 4f)
+    {
+        var zone = CreateBox(name, position, new Vector3(2.8f, 2.5f, 1f), new Color(0.1f, 1f, 0.3f, 0.08f));
+        var collider = zone.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        var voice = zone.AddComponent<VoiceTrigger>();
+        var so = new SerializedObject(voice);
+        so.FindProperty("message").stringValue = message;
+        so.FindProperty("duration").floatValue = duration;
+        so.FindProperty("oneShot").boolValue = true;
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void CreateWaveTrigger(string name, Vector3 position, GameObject[] targets)
@@ -288,7 +337,7 @@ public static class GameplayScene03Setup
         return player;
     }
 
-    private static GameObject CreateEnemy(string name, Vector3 pos, Vector3 wpA, Vector3 wpB)
+    private static GameObject CreateEnemy(string name, Vector3 pos, Vector3 wpA, Vector3 wpB, float maxHealth = 80f, float contactDamage = 8f, float detectionRadius = 4.5f, float patrolSpeed = 1.5f, float chaseSpeed = 2.8f)
     {
         var enemy = new GameObject(name); Undo.RegisterCreatedObjectUndo(enemy, name);
         enemy.transform.position = pos;
@@ -300,8 +349,8 @@ public static class GameplayScene03Setup
         var phys = enemy.AddComponent<BoxCollider2D>(); phys.size = new Vector2(0.9f,1.55f); phys.isTrigger = false;
         var health = enemy.AddComponent<EnemyHealth>();
         var hSo = new SerializedObject(health);
-        hSo.FindProperty("maxHealth").floatValue = 80f;
-        hSo.FindProperty("contactDamage").floatValue = 8f;
+        hSo.FindProperty("maxHealth").floatValue = maxHealth;
+        hSo.FindProperty("contactDamage").floatValue = contactDamage;
         hSo.FindProperty("contactCooldown").floatValue = 1.25f;
         hSo.FindProperty("spawnDelay").floatValue = 0f;
         hSo.ApplyModifiedPropertiesWithoutUndo();
@@ -309,9 +358,9 @@ public static class GameplayScene03Setup
         var a = new GameObject("WP_" + name + "_A"); a.transform.position = wpA; var b = new GameObject("WP_" + name + "_B"); b.transform.position = wpB;
         Undo.RegisterCreatedObjectUndo(a, "WP"); Undo.RegisterCreatedObjectUndo(b, "WP");
         var aiSo = new SerializedObject(ai);
-        aiSo.FindProperty("detectionRadius").floatValue = 4.5f;
-        aiSo.FindProperty("patrolSpeed").floatValue = 1.5f;
-        aiSo.FindProperty("chaseSpeed").floatValue = 2.8f;
+        aiSo.FindProperty("detectionRadius").floatValue = detectionRadius;
+        aiSo.FindProperty("patrolSpeed").floatValue = patrolSpeed;
+        aiSo.FindProperty("chaseSpeed").floatValue = chaseSpeed;
         var wps = aiSo.FindProperty("waypoints"); wps.arraySize = 2;
         wps.GetArrayElementAtIndex(0).objectReferenceValue = a.transform; wps.GetArrayElementAtIndex(1).objectReferenceValue = b.transform; aiSo.ApplyModifiedPropertiesWithoutUndo();
         enemy.SetActive(false);
@@ -352,9 +401,21 @@ public static class GameplayScene03Setup
         var tut = CreateText(canvasGO.transform, "TutorialText", font, 28, TextAnchor.LowerCenter, Color.white, ""); var tutRt = tut.rectTransform;
         tutRt.anchorMin = new Vector2(0.5f,0); tutRt.anchorMax = new Vector2(0.5f,0); tutRt.pivot = new Vector2(0.5f,0); tutRt.anchoredPosition = new Vector2(0,50); tutRt.sizeDelta = new Vector2(1400,70); tut.gameObject.SetActive(false);
 
+        var voicePanel = new GameObject("VoiceConsolePanel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        voicePanel.transform.SetParent(canvasGO.transform, false);
+        voicePanel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
+        var voicePanelRt = voicePanel.GetComponent<RectTransform>();
+        voicePanelRt.anchorMin = new Vector2(0f, 0f); voicePanelRt.anchorMax = new Vector2(0f, 0f);
+        voicePanelRt.pivot = new Vector2(0f, 0f); voicePanelRt.anchoredPosition = new Vector2(40f, 40f); voicePanelRt.sizeDelta = new Vector2(760f, 110f);
+        var voiceCg = voicePanel.GetComponent<CanvasGroup>(); voiceCg.alpha = 0f;
+        var voice = CreateText(voicePanel.transform, "VoiceConsoleText", font, 22, TextAnchor.LowerLeft, new Color(0.2f, 1f, 0.35f, 1f), "");
+        voice.horizontalOverflow = HorizontalWrapMode.Wrap; voice.verticalOverflow = VerticalWrapMode.Overflow;
+        var voiceRt = voice.rectTransform; voiceRt.anchorMin = Vector2.zero; voiceRt.anchorMax = Vector2.one; voiceRt.offsetMin = new Vector2(14f, 10f); voiceRt.offsetMax = new Vector2(-14f, -10f);
+
         var ui = canvasGO.AddComponent<UIManager>(); var uiSo = new SerializedObject(ui);
         uiSo.FindProperty("healthBarImage").objectReferenceValue = fillImg; uiSo.FindProperty("healthBarFill").objectReferenceValue = fillImg;
         uiSo.FindProperty("healthText").objectReferenceValue = hp; uiSo.FindProperty("scoreText").objectReferenceValue = score; uiSo.FindProperty("rebootsText").objectReferenceValue = reboots; uiSo.FindProperty("weaponText").objectReferenceValue = weapon; uiSo.FindProperty("tutorialText").objectReferenceValue = tut;
+        uiSo.FindProperty("voiceText").objectReferenceValue = voice; uiSo.FindProperty("voiceCanvasGroup").objectReferenceValue = voiceCg;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -422,6 +483,6 @@ public static class GameplayScene03Setup
             objectName.StartsWith("WP_") || objectName.StartsWith("Hazard_") ||
             objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
             objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") ||
-            objectName.StartsWith("TutorialZone") || objectName.StartsWith("WaveTrigger_");
+            objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("WaveTrigger_");
     }
 }

@@ -26,6 +26,7 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip gameOverSfx;
     [SerializeField] private AudioClip victorySfx;
     [SerializeField] private AudioClip bossRoarSfx;
+    private AudioClip bossWarningSfx;
 
     private int sfxIndex;
 
@@ -40,6 +41,7 @@ public class AudioManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         EnsureSources();
         TryAutoLoadClips();
+        bossWarningSfx = CreateBossWarningClip();
     }
 
     private void EnsureSources()
@@ -121,4 +123,46 @@ public class AudioManager : MonoBehaviour
     public void PlayGameOver() => PlaySFX(gameOverSfx, 0.9f);
     public void PlayVictory() => PlaySFX(victorySfx, 0.9f);
     public void PlayBossRoar() => PlaySFX(bossRoarSfx, 0.9f);
+    public void PlayBossWarning() => PlaySFX(bossWarningSfx, 0.72f);
+
+    private static AudioClip CreateBossWarningClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.27f;
+        int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+        var samples = new float[sampleCount];
+        float phase = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = (float)i / sampleRate;
+            float envelope = 0f;
+            float frequency = 760f;
+            if (time < 0.095f)
+            {
+                float t = time / 0.095f;
+                envelope = Mathf.Sin(t * Mathf.PI) * 0.55f;
+                frequency = Mathf.Lerp(680f, 1040f, t);
+            }
+            else if (time >= 0.15f)
+            {
+                float t = Mathf.Clamp01((time - 0.15f) / 0.12f);
+                envelope = Mathf.Sin(t * Mathf.PI) * 0.55f;
+                frequency = Mathf.Lerp(1040f, 780f, t);
+            }
+
+            phase += 2f * Mathf.PI * frequency / sampleRate;
+            samples[i] = envelope * (Mathf.Sin(phase) + 0.18f * Mathf.Sin(phase * 2f));
+        }
+
+        var clip = AudioClip.Create("BossWarning_Procedural", sampleCount, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private void OnDestroy()
+    {
+        if (bossWarningSfx != null)
+            Destroy(bossWarningSfx);
+    }
 }

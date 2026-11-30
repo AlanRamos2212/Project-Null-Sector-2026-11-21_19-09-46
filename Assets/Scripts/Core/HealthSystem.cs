@@ -76,6 +76,7 @@ public class HealthSystem : MonoBehaviour
         currentHealth = Mathf.Max(0f, currentHealth - damageAmount);
         float currentPercentage = currentHealth / maxHealth;
         TriggerDamageFlash();
+        SpawnDamageParticles();
         if (GetComponent<PlayerController>() != null)
             AudioManager.Instance?.PlayPlayerHurt();
 
@@ -227,5 +228,50 @@ public class HealthSystem : MonoBehaviour
         yield return new WaitForSeconds(0.08f);
         if (spriteRenderer != null) spriteRenderer.color = original;
         damageFlashRoutine = null;
+    }
+
+    private void SpawnDamageParticles()
+    {
+        var go = new GameObject("HitFX");
+        go.transform.position = transform.position;
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.playOnAwake = false;
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        main.loop = false;
+        main.duration = 0.2f;
+        main.startLifetime = 0.25f;
+        main.startSpeed = 2.5f;
+        main.startSize = 0.08f;
+        main.startColor = GetComponent<PlayerController>() != null ? new Color(1f, 0.4f, 0.4f, 1f) : new Color(1f, 0.7f, 0.2f, 1f);
+        main.maxParticles = 12;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 8) });
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Circle;
+        shape.radius = 0.2f;
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(main.startColor.color, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) }
+        );
+        col.color = grad;
+
+        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        renderer.sortingOrder = 20;
+        var shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (shader != null) renderer.material = new Material(shader);
+
+        ps.Play();
+        Destroy(go, 0.5f);
     }
 }
