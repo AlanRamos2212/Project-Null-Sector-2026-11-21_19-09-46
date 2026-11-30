@@ -75,12 +75,20 @@ public class MenuUI : MonoBehaviour
 
     private void SetupButtonEvents()
     {
-        if (btnNewGame != null) btnNewGame.onClick.AddListener(OnNewGameClicked);
-        if (btnLoadGame != null) btnLoadGame.onClick.AddListener(OnLoadGameClicked);
-        if (btnSettings != null) btnSettings.onClick.AddListener(OnSettingsClicked);
-        if (btnQuit != null) btnQuit.onClick.AddListener(OnQuitClicked);
-        if (btnBackFromLoad != null) btnBackFromLoad.onClick.AddListener(ShowMainMenu);
-        if (btnBackFromSettings != null) btnBackFromSettings.onClick.AddListener(ShowMainMenu);
+        BindButton(btnNewGame, OnNewGameClicked);
+        BindButton(btnLoadGame, OnLoadGameClicked);
+        BindButton(btnSettings, OnSettingsClicked);
+        BindButton(btnQuit, OnQuitClicked);
+        BindButton(btnBackFromLoad, ShowMainMenu);
+        BindButton(btnBackFromSettings, ShowMainMenu);
+    }
+
+    private void BindButton(Button button, UnityEngine.Events.UnityAction action)
+    {
+        if (button == null) return;
+
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); action?.Invoke(); });
     }
 
     /// <summary>

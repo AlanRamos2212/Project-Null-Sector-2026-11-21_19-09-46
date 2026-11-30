@@ -117,6 +117,8 @@ public sealed class BossGolemController : MonoBehaviour
 
     private void BeginAppear()
     {
+        AudioManager.Instance?.PlayBossMusic();
+        AudioManager.Instance?.PlayBossRoar();
         EnterState(BossState.Appear, AppearState);
     }
 
@@ -171,6 +173,7 @@ public sealed class BossGolemController : MonoBehaviour
         }
 
         OnBossDefeated?.Invoke();
+        AudioManager.Instance?.PlayEnemyDeath();
 
         if (GameManager.Instance == null)
         {

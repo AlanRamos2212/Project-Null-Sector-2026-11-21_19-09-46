@@ -45,6 +45,7 @@ public class Checkpoint : MonoBehaviour
         gameManager.SetCheckpoint(transform.position);
         gameManager.SaveProgress();
         triggered = true;
+        AudioManager.Instance?.PlayCheckpoint();
         onCheckpointReached?.Invoke(checkpointMessage);
 
         if (uiManager == null)

@@ -255,11 +255,13 @@ public class UIManager : MonoBehaviour
 
     private void OnGameOverHandler()
     {
+        AudioManager.Instance?.PlayGameOver();
         ShowGameOver(true);
     }
 
     private void OnVictoryHandler()
     {
+        AudioManager.Instance?.PlayVictory();
         ShowVictory(true);
     }
 

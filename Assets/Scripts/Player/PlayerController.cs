@@ -261,6 +261,7 @@ public class PlayerController : MonoBehaviour
             isJumping = true;
             jumpBufferCounter = 0f;
             coyoteTimeCounter = 0f;
+            AudioManager.Instance?.PlayJump();
         }
     }
 
@@ -325,6 +326,7 @@ public class PlayerController : MonoBehaviour
             {
                 // Aplicar daño
                 enemyHealth.TakeDamage(meleeDamage);
+                AudioManager.Instance?.PlayHit();
                 Debug.Log($"[PlayerController] Enemigo golpeado. Daño: {meleeDamage}. HP restante: {enemyHealth.GetHealthPercentage}");
             }
 
@@ -375,6 +377,7 @@ public class PlayerController : MonoBehaviour
         var b = bulletGO.GetComponent<Bullet>();
         if (b == null) b = bulletGO.AddComponent<Bullet>();
         b.Init(dir, gameObject, bulletDamage);
+        AudioManager.Instance?.PlayShoot();
     }
 
     // Dibujar el radio del ataque en el Editor para visualización

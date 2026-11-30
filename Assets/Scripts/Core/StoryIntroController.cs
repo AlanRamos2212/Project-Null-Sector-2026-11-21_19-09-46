@@ -39,8 +39,8 @@ public class StoryIntroController : MonoBehaviour
     {
         if (skipButton != null)
         {
-            skipButton.onClick.RemoveListener(Skip);
-            skipButton.onClick.AddListener(Skip);
+            skipButton.onClick.RemoveAllListeners();
+            skipButton.onClick.AddListener(() => { AudioManager.Instance?.PlayUIClick(); Skip(); });
         }
     }
 

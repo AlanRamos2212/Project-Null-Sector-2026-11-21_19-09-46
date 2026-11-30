@@ -25,6 +25,7 @@ public class WeaponPickup : MonoBehaviour
 
         collected = true;
         pc.EquipWeapon(weaponName);
+        AudioManager.Instance?.PlayPickup();
         var ui = FindAnyObjectByType<UIManager>();
         if (ui != null)
         {

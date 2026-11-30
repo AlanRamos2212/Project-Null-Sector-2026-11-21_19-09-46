@@ -76,6 +76,8 @@ public class HealthSystem : MonoBehaviour
         currentHealth = Mathf.Max(0f, currentHealth - damageAmount);
         float currentPercentage = currentHealth / maxHealth;
         TriggerDamageFlash();
+        if (GetComponent<PlayerController>() != null)
+            AudioManager.Instance?.PlayPlayerHurt();
 
         // Disparar evento de cambio de salud
         OnHealthChanged?.Invoke(currentPercentage);
@@ -164,6 +166,7 @@ public class HealthSystem : MonoBehaviour
     protected virtual void Die()
     {
         Debug.Log("[HealthSystem] La entidad ha muerto (HP = 0).");
+        IsDead = true;
         OnDeath?.Invoke();
     }
 
@@ -181,6 +184,11 @@ public class HealthSystem : MonoBehaviour
     /// Indica si el jugador está en estado crítico actualmente.
     /// </summary>
     public bool IsCritical => isCritical;
+
+    /// <summary>
+    /// Indica si la entidad ha muerto (HP = 0).
+    /// </summary>
+    public bool IsDead { get; private set; }
 
     /// <summary>
     /// Obtener el multiplicador de velocidad actual (1.0 normal, 0.7 crítico).

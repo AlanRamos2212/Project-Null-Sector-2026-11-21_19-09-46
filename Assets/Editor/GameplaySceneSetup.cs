@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
@@ -20,7 +21,7 @@ public static class GameplaySceneSetup
         Scene scene = SceneManager.GetActiveScene();
         if (!scene.path.EndsWith("02_SubnivelesCorp.unity"))
         {
-            bool open = EditorUtility.DisplayDialog(
+            bool open = Application.isBatchMode || EditorUtility.DisplayDialog(
                 "Setup Gameplay Scene",
                 "La escena activa no es 02_SubnivelesCorp.unity. ¿Abrirla ahora?",
                 "Abrir", "Cancelar");
@@ -30,7 +31,7 @@ public static class GameplaySceneSetup
 
         if (HasGeneratedContent(scene))
         {
-            bool replace = EditorUtility.DisplayDialog(
+            bool replace = Application.isBatchMode || EditorUtility.DisplayDialog(
                 "Setup Gameplay Scene",
                 "Se encontraron objetos con nombres/prefijos reservados de esta plantilla. Se reemplazarán esos objetos y se eliminarán los componentes EnemyAI/EnemyHealth de 02 para garantizar una zona sin enemigos; guarda cualquier trabajo manual antes de continuar.",
                 "Reemplazar plantilla", "Cancelar");
@@ -212,7 +213,10 @@ public static class GameplaySceneSetup
         var col = player.AddComponent<BoxCollider2D>();
         col.size = new Vector2(0.72f, 1.7f);
         col.offset = new Vector2(0f, -0.15f);
-        player.AddComponent<Animator>();
+        var playerAnimator = player.AddComponent<Animator>();
+        playerAnimator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AstronautAnimatorSetup.ControllerPath);
+        if (player.GetComponent<PlayerAnimatorBridge>() == null)
+            player.AddComponent<PlayerAnimatorBridge>();
 
         // HealthSystem y PlayerController
         // Si el Bootstrapper creó un HealthSystem suelto (DontDestroyOnLoad), lo reemplazamos
@@ -315,11 +319,50 @@ public static class GameplaySceneSetup
 
         // UI mínima de HUD (canvas simple) - opcional, para que GameManager/health se vean
         CreateSimpleHUD();
+        EnsureGlobalLight2D(scene);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Selection.activeGameObject = player;
         Debug.Log("[Setup] 02_SubnivelesCorp base jugable creada. Asigna capa 'Ground' si no existe y verifica el Input Action Asset en el Player.");
+    }
+
+    private static void EnsureGlobalLight2D(Scene scene)
+    {
+        var lights = Object.FindObjectsByType<Light2D>(FindObjectsInactive.Include);
+        foreach (var light in lights)
+        {
+            if (light == null || light.gameObject == null || light.gameObject.scene != scene)
+                continue;
+
+            if (light.lightType != Light2D.LightType.Global)
+                continue;
+
+            light.enabled = true;
+            light.intensity = 1f;
+            light.color = Color.white;
+            Debug.Log("[InitialZoneLight2D] Existing global light kept: " + light.gameObject.name);
+            return;
+        }
+
+        var globalLightGO = new GameObject("Global Light 2D");
+        Undo.RegisterCreatedObjectUndo(globalLightGO, "Create Global Light 2D");
+
+        var light2D = globalLightGO.GetComponent<Light2D>();
+        if (light2D == null)
+            light2D = Undo.AddComponent<Light2D>(globalLightGO);
+
+        if (light2D == null)
+        {
+            Debug.LogWarning("[InitialZoneLight2D] No se pudo añadir Light2D a Global Light 2D.");
+            Undo.DestroyObjectImmediate(globalLightGO);
+            return;
+        }
+
+        light2D.lightType = Light2D.LightType.Global;
+        light2D.intensity = 1f;
+        light2D.color = Color.white;
+        Debug.Log("[InitialZoneLight2D] Created Global Light 2D");
     }
 
     private static GameObject CreateSpriteBox(string name, Vector3 pos, Vector3 scale, Color color)
@@ -541,23 +584,8 @@ public static class GameplaySceneSetup
 
     private static void CreateParallaxBackground(Transform cam)
     {
-        void MakeLayer(string name, Color color, int sortingOrder, Vector2 multiplier, Vector3 scale, float y)
-        {
-            var go = new GameObject(name);
-            Undo.RegisterCreatedObjectUndo(go, "Create " + name);
-            go.transform.position = new Vector3(8f, y, 0f);
-            go.transform.localScale = scale;
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = CreateWhiteSprite();
-            sr.color = color;
-            sr.sortingOrder = sortingOrder;
-            var p = go.AddComponent<ParallaxLayer>();
-            p.Init(cam, multiplier, false, 0f);
-        }
-
-        MakeLayer("BG_Far", new Color(0.07f, 0.10f, 0.16f, 1f), -30, new Vector2(0.1f, 0.05f), new Vector3(120f, 20f, 1f), 2f);
-        MakeLayer("BG_Mid", new Color(0.10f, 0.14f, 0.20f, 1f), -20, new Vector2(0.25f, 0.1f), new Vector3(110f, 12f, 1f), 0f);
-        MakeLayer("BG_Near", new Color(0.13f, 0.18f, 0.24f, 1f), -10, new Vector2(0.45f, 0.15f), new Vector3(100f, 8f, 1f), -1f);
+        // Configure already applies ParallaxControllerMigrationSetup.ApplyController(cam, false); no duplicate call here.
+        InitialZoneParallaxSetup.Configure(cam);
     }
 
     private static Sprite PickSolidTile(Sprite[] sprites)

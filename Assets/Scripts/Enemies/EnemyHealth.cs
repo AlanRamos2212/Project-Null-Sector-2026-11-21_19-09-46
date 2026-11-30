@@ -102,7 +102,9 @@ public class EnemyHealth : HealthSystem
 
     protected override void Die()
     {
+        base.Die();
         Debug.Log("[EnemyHealth] Enemigo derrotado.");
+        AudioManager.Instance?.PlayEnemyDeath();
         gameObject.SetActive(false);
     }
 

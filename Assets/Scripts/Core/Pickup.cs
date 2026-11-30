@@ -22,6 +22,7 @@ public class Pickup : MonoBehaviour
     {
         if (collected || !other.CompareTag("Player")) return;
         collected = true;
+        AudioManager.Instance?.PlayPickup();
 
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm != null) gm.AddScore(scoreValue);

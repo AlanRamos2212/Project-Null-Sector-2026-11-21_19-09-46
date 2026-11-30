@@ -26,7 +26,7 @@ public static class StoryIntroSceneSetup
             }
             else
             {
-                bool create = EditorUtility.DisplayDialog(
+                bool create = Application.isBatchMode || EditorUtility.DisplayDialog(
                     "Setup Story Intro Scene",
                     "No existe 00a_StoryIntro.unity. ¿Crear la escena ahora?",
                     "Crear", "Cancelar");
@@ -38,7 +38,7 @@ public static class StoryIntroSceneSetup
         var existing = GameObject.Find("StoryIntroCanvas");
         if (existing != null)
         {
-            bool replace = EditorUtility.DisplayDialog(
+            bool replace = Application.isBatchMode || EditorUtility.DisplayDialog(
                 "Setup Story Intro Scene",
                 "Ya existe StoryIntroCanvas. ¿Recrearlo?",
                 "Recrear", "Cancelar");
@@ -46,14 +46,22 @@ public static class StoryIntroSceneSetup
             Undo.DestroyObjectImmediate(existing);
         }
 
-        if (Object.FindAnyObjectByType<Camera>() == null)
+        var camera = Object.FindAnyObjectByType<Camera>();
+        if (camera == null)
         {
             var camGO = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener));
             camGO.tag = "MainCamera";
             var cam = camGO.GetComponent<Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.black;
+            if (cam != null)
+            {
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Color.black;
+            }
             Undo.RegisterCreatedObjectUndo(camGO, "Create Camera");
+        }
+        else if (camera.gameObject != null && camera.gameObject.GetComponent<AudioListener>() == null)
+        {
+            Undo.AddComponent<AudioListener>(camera.gameObject);
         }
 
         if (Object.FindAnyObjectByType<EventSystem>() == null)
@@ -83,7 +91,7 @@ public static class StoryIntroSceneSetup
         titleRt.pivot = new Vector2(0.5f, 1f); titleRt.anchoredPosition = new Vector2(0, -70); titleRt.sizeDelta = new Vector2(1200, 60);
 
         var body = CreateText("BodyText", canvasGO.transform, font, 44, TextAnchor.MiddleCenter, Color.white);
-        body.text = "";
+        body.text = "AÑO 2147 // SECTOR NULL\nLa corporación Heliox apagó la ciudad para ocultar sus experimentos.";
         var bodyRt = body.rectTransform;
         bodyRt.anchorMin = new Vector2(0.5f, 0.5f); bodyRt.anchorMax = new Vector2(0.5f, 0.5f);
         bodyRt.pivot = new Vector2(0.5f, 0.5f); bodyRt.anchoredPosition = new Vector2(0, 0); bodyRt.sizeDelta = new Vector2(1400, 320);
@@ -107,6 +115,7 @@ public static class StoryIntroSceneSetup
         StretchFull(skipText.rectTransform);
 
         var fade = CreateImage("Fade", canvasGO.transform, Color.black);
+        fade.raycastTarget = false;
         StretchFull(fade.rectTransform);
 
         var controller = canvasGO.AddComponent<StoryIntroController>();

@@ -35,6 +35,7 @@ public class Bullet : MonoBehaviour
         if (hs != null)
         {
             hs.TakeDamage(damage);
+            AudioManager.Instance?.PlayHit();
         }
 
         // Ignorar triggers de tutorial/pickups visuales sin salud

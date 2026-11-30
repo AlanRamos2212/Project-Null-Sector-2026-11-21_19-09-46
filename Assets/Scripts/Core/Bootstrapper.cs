@@ -50,6 +50,20 @@ public class Bootstrapper : MonoBehaviour
             DontDestroyOnLoad(hs.gameObject);
         }
 
+        // 2b. Asegurar AudioManager
+        AudioManager am = FindAnyObjectByType<AudioManager>();
+        if (am == null)
+        {
+            GameObject amObj = new GameObject("AudioManager");
+            amObj.AddComponent<AudioManager>();
+            DontDestroyOnLoad(amObj);
+            Debug.Log("[Bootstrapper] AudioManager creado automáticamente.");
+        }
+        else
+        {
+            DontDestroyOnLoad(am.gameObject);
+        }
+
         // 3. Cargar intro narrativa (luego va al menú principal)
         Invoke(nameof(LoadStoryIntro), 2f);
     }

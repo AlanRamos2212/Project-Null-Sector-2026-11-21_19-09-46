@@ -90,6 +90,8 @@ public class GameManager : MonoBehaviour
             healthSystem.OnHealthChanged += OnHealthChangedHandler;
             healthSystem.OnDeath += HandlePlayerDeath;
         }
+
+        PlayMusicForScene(SceneManager.GetActiveScene());
     }
 
     private void OnEnable()
@@ -165,7 +167,18 @@ public class GameManager : MonoBehaviour
             uiManager?.UpdateWeaponUI(CurrentWeaponName);
             Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' in {scene.name}");
         }
+        PlayMusicForScene(scene);
+
         Debug.Log($"[GameManager] Escena cargada: {scene.name}. Estado actual: {CurrentState}");
+    }
+
+    private static void PlayMusicForScene(Scene scene)
+    {
+        // Scene es un struct: IsValid() equivale al null-guard para escenas.
+        if (!scene.IsValid() || AudioManager.Instance == null) return;
+
+        if (scene.name.Contains("StoryIntro") || scene.name.Contains("Menu")) AudioManager.Instance.PlayMenuMusic();
+        else if (scene.name.Contains("Subniveles") || scene.name.Contains("03") || scene.name.Contains("02")) AudioManager.Instance.PlayLevelMusic();
     }
 
     /// <summary>
@@ -230,6 +243,7 @@ public class GameManager : MonoBehaviour
                 Time.timeScale = 0f;
                 playerController?.EnableInput(false);
                 uiManager?.ShowHUD(false);
+                AudioManager.Instance?.StopMusic();
                 uiManager?.ShowGameOver(true);
                 Debug.Log("[GameManager] Estado: GameOver activado");
                 break;
@@ -238,6 +252,7 @@ public class GameManager : MonoBehaviour
                 Time.timeScale = 0f;
                 playerController?.EnableInput(false);
                 uiManager?.ShowHUD(false);
+                AudioManager.Instance?.StopMusic();
                 uiManager?.ShowVictory(true);
                 Debug.Log("[GameManager] Estado: Victory activado");
                 break;

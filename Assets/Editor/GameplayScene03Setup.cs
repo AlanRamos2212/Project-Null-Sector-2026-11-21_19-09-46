@@ -28,7 +28,7 @@ public static class GameplayScene03Setup
 
         if (HasGeneratedContent(scene))
         {
-            bool replace = EditorUtility.DisplayDialog(
+            bool replace = Application.isBatchMode || EditorUtility.DisplayDialog(
                 "Setup Gameplay Scene 03",
                 "Se encontraron objetos con nombres/prefijos reservados de esta plantilla (por ejemplo, Player, Enemy_, Platform_ y HUDCanvas). Se reemplazarán esos objetos; guarda cualquier trabajo manual antes de continuar.",
                 "Reemplazar plantilla", "Cancelar");
@@ -131,6 +131,8 @@ public static class GameplayScene03Setup
         Undo.RegisterCreatedObjectUndo(camGO, "Create Camera");
         camGO.tag = "MainCamera"; camGO.transform.position = new Vector3(0, 1, -10);
         var cam = camGO.GetComponent<Camera>(); cam.orthographic = true; cam.orthographicSize = 5.5f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.08f,0.1f,0.13f,1f);
+        // ConfigureZone03 already applies ParallaxControllerMigrationSetup.ApplyController(camGO.transform, true); no duplicate call here.
+        ZoneBackgroundSceneSetup.ConfigureZone03(camGO.transform);
         var follow = camGO.AddComponent<CameraFollow>(); var fSo = new SerializedObject(follow);
         fSo.FindProperty("target").objectReferenceValue = player.transform; fSo.FindProperty("offset").vector3Value = new Vector3(0,1.5f,-10);
         fSo.FindProperty("smoothTime").floatValue = 0.15f; fSo.FindProperty("useBounds").boolValue = true;
@@ -255,7 +257,11 @@ public static class GameplayScene03Setup
         sr.sortingOrder = 10;
         var rb = player.AddComponent<Rigidbody2D>(); rb.gravityScale = 3f; rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         var col = player.AddComponent<BoxCollider2D>(); col.size = new Vector2(0.72f, 1.7f); col.offset = new Vector2(0f, -0.15f);
-        player.AddComponent<Animator>(); player.AddComponent<HealthSystem>();
+        var playerAnimator = player.AddComponent<Animator>();
+        playerAnimator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AstronautAnimatorSetup.ControllerPath);
+        if (player.GetComponent<PlayerAnimatorBridge>() == null)
+            player.AddComponent<PlayerAnimatorBridge>();
+        player.AddComponent<HealthSystem>();
         var pc = player.AddComponent<PlayerController>();
         var groundCheck = new GameObject("GroundCheck"); groundCheck.transform.SetParent(player.transform); groundCheck.transform.localPosition = new Vector3(0, -0.98f, 0);
         var meleeCheck = new GameObject("MeleeCheck"); meleeCheck.transform.SetParent(player.transform); meleeCheck.transform.localPosition = new Vector3(0.8f, 0, 0);
@@ -399,6 +405,7 @@ public static class GameplayScene03Setup
     private static bool IsGeneratedObjectName(string objectName)
     {
         return objectName == "GameplayRoot" || objectName == "Player" || objectName == "Ground" ||
+            objectName == "BG_Far" || objectName == "BG_Mid" || objectName == "BG_Near" || objectName == "BG_Foreground" ||
             objectName == "Main Camera" || objectName == "Grid" || objectName == "Tilemap" ||
             objectName == "EventSystem" || objectName == "HUDCanvas" || objectName == "GoalZone" ||
             objectName == "BossArenaPlaceholder" || objectName == "BossArenaSign" || objectName.StartsWith("Enemy_") ||
