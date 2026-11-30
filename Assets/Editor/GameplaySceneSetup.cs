@@ -239,6 +239,17 @@ public static class GameplaySceneSetup
         meleeCheck.transform.SetParent(player.transform);
         meleeCheck.transform.localPosition = new Vector3(0.8f, 0, 0);
 
+        var weaponHolder = new GameObject("WeaponHolder");
+        weaponHolder.transform.SetParent(player.transform);
+        weaponHolder.transform.localPosition = new Vector3(0.35f, -0.15f, 0f);
+        weaponHolder.transform.localScale = Vector3.one * 0.15f;
+        var weaponSr = weaponHolder.AddComponent<SpriteRenderer>();
+        var weaponSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/2D_sci-fi_weapon/Sprites/blue/gun_blue.png");
+        weaponSr.sprite = weaponSprite;
+        weaponSr.sortingOrder = 12;
+        weaponSr.enabled = false;
+        weaponHolder.SetActive(false);
+
         // Input Actions asset
         var inputAsset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Settings/InputSystem_Actions.inputactions");
 
@@ -251,6 +262,9 @@ public static class GameplaySceneSetup
         so.FindProperty("groundCheckRadius").floatValue = 0.15f;
         so.FindProperty("meleeCheckTransform").objectReferenceValue = meleeCheck.transform;
         so.FindProperty("meleeCheckRadius").floatValue = 0.6f;
+        so.FindProperty("weaponHolder").objectReferenceValue = weaponHolder.transform;
+        so.FindProperty("weaponSpriteRenderer").objectReferenceValue = weaponSr;
+        if (weaponSprite != null) so.FindProperty("defaultWeaponSprite").objectReferenceValue = weaponSprite;
         if (inputAsset != null)
             so.FindProperty("inputActions").objectReferenceValue = inputAsset;
         else
@@ -278,9 +292,17 @@ public static class GameplaySceneSetup
         // (sin enemigos en 02; se agregan en el siguiente subnivel)
 
         // Arma inicial
-        var weapon = CreateSpriteBox("WeaponPickup_1", new Vector3(7.2f, -2.0f, 0), new Vector3(0.8f, 0.5f, 1f), new Color(1f, 0.9f, 0.2f, 1f));
+        var weapon = new GameObject("WeaponPickup_1");
+        Undo.RegisterCreatedObjectUndo(weapon, "Create WeaponPickup");
+        weapon.transform.position = new Vector3(7.2f, -2.0f, 0);
+        weapon.transform.localScale = Vector3.one * 0.15f;
+        var weaponPickupSr = weapon.AddComponent<SpriteRenderer>();
+        var pickupSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/2D_sci-fi_weapon/Sprites/blue/gun_blue.png");
+        if (pickupSprite != null) { weaponPickupSr.sprite = pickupSprite; weaponPickupSr.color = Color.white; }
+        else { weaponPickupSr.sprite = CreateWhiteSprite(); weaponPickupSr.color = new Color(1f, 0.9f, 0.2f, 1f); }
+        weaponPickupSr.sortingOrder = 8;
         var weaponCol = weapon.AddComponent<BoxCollider2D>();
-        weaponCol.isTrigger = true; weaponCol.size = Vector2.one;
+        weaponCol.isTrigger = true; weaponCol.size = new Vector2(2.5f, 1.2f);
         weapon.AddComponent<WeaponPickup>();
         weapon.AddComponent<FloatBob>();
 

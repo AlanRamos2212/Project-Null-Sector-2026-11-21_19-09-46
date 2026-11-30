@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -59,7 +60,14 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float shootCooldown = 0.35f;
     [SerializeField] private float bulletDamage = 20f;
     [SerializeField] private GameObject bulletPrefab;
+    [SerializeField] private Transform weaponHolder;
+    [SerializeField] private SpriteRenderer weaponSpriteRenderer;
+    [SerializeField] private Sprite defaultWeaponSprite;
+    [SerializeField] private float weaponRecoilDistance = 0.08f;
+    [SerializeField] private float weaponRecoilDuration = 0.06f;
     private float lastShootTime;
+    private Coroutine recoilRoutine;
+    private Vector3 weaponHolderBaseLocalPos;
 
     // Estado interno
     private float lastMeleeTime; // Para controlar cooldown
@@ -113,6 +121,8 @@ public class PlayerController : MonoBehaviour
         col2D = GetComponent<Collider2D>();
         if (col2D == null)
             col2D = GetComponentInChildren<Collider2D>();
+        EnsureWeaponVisual();
+        UpdateWeaponVisual();
 
         // El inputActions se asigna mediante el Inspector (arrastrar InputSystem_Actions.asset).
         // Ya no intentamos Resources.Load para evitar errores de ruta.
@@ -273,6 +283,7 @@ public class PlayerController : MonoBehaviour
         rb.linearVelocity = new Vector2(moveInput.x * moveSpeed, rb.linearVelocity.y);
         if (spriteRenderer != null && Mathf.Abs(moveInput.x) > 0.01f)
             spriteRenderer.flipX = moveInput.x < 0;
+        UpdateWeaponFacing();
 
         // Salto con coyote time + jump buffer
         if (jumpBufferCounter > 0f && jumpsUsed < maxJumps && (coyoteTimeCounter > 0f || jumpsUsed > 0))
@@ -362,8 +373,88 @@ public class PlayerController : MonoBehaviour
     {
         hasWeapon = true;
         equippedWeaponName = weaponName;
+        if (weaponSpriteRenderer != null && defaultWeaponSprite != null && weaponSpriteRenderer.sprite == null)
+            weaponSpriteRenderer.sprite = defaultWeaponSprite;
+        UpdateWeaponVisual();
         GameManager.Instance?.RegisterWeapon(weaponName);
         Debug.Log($"[WeaponPersist] PlayerController.EquipWeapon: {weaponName} (GM={(GameManager.Instance!=null)})");
+    }
+
+    private void EnsureWeaponVisual()
+    {
+        if (defaultWeaponSprite == null)
+            defaultWeaponSprite = Resources.Load<Sprite>("Weapons/gun_blue");
+
+        if (weaponHolder == null)
+        {
+            var existing = transform.Find("WeaponHolder");
+            if (existing != null) weaponHolder = existing;
+            else
+            {
+                var go = new GameObject("WeaponHolder");
+                go.transform.SetParent(transform);
+                go.transform.localPosition = new Vector3(0.35f, -0.15f, 0f);
+                go.transform.localScale = Vector3.one * 0.15f;
+                weaponHolder = go.transform;
+            }
+        }
+
+        if (weaponHolder != null)
+        {
+            weaponHolderBaseLocalPos = weaponHolder.localPosition;
+            if (weaponSpriteRenderer == null)
+                weaponSpriteRenderer = weaponHolder.GetComponent<SpriteRenderer>();
+            if (weaponSpriteRenderer == null)
+                weaponSpriteRenderer = weaponHolder.gameObject.AddComponent<SpriteRenderer>();
+            if (weaponSpriteRenderer.sprite == null && defaultWeaponSprite != null)
+                weaponSpriteRenderer.sprite = defaultWeaponSprite;
+            weaponSpriteRenderer.sortingOrder = 12;
+        }
+    }
+
+    private void UpdateWeaponVisual()
+    {
+        if (weaponHolder != null)
+            weaponHolder.gameObject.SetActive(hasWeapon);
+        if (weaponSpriteRenderer != null)
+            weaponSpriteRenderer.enabled = hasWeapon;
+        UpdateWeaponFacing();
+    }
+
+    private void UpdateWeaponFacing()
+    {
+        if (weaponHolder == null) return;
+        bool facingLeft = spriteRenderer != null && spriteRenderer.flipX;
+        Vector3 lp = weaponHolderBaseLocalPos;
+        lp.x = facingLeft ? -Mathf.Abs(weaponHolderBaseLocalPos.x) : Mathf.Abs(weaponHolderBaseLocalPos.x);
+        weaponHolder.localPosition = lp;
+        Vector3 ls = weaponHolder.localScale;
+        ls.x = facingLeft ? -Mathf.Abs(ls.x) : Mathf.Abs(ls.x);
+        weaponHolder.localScale = ls;
+    }
+
+    private IEnumerator WeaponRecoilRoutine()
+    {
+        if (weaponHolder == null) yield break;
+        bool facingLeft = spriteRenderer != null && spriteRenderer.flipX;
+        float dir = facingLeft ? 1f : -1f;
+        Vector3 basePos = weaponHolder.localPosition;
+        Vector3 recoilPos = basePos + new Vector3(dir * weaponRecoilDistance, 0f, 0f);
+        float t = 0f;
+        while (t < weaponRecoilDuration)
+        {
+            t += Time.deltaTime;
+            weaponHolder.localPosition = Vector3.Lerp(basePos, recoilPos, t / weaponRecoilDuration);
+            yield return null;
+        }
+        t = 0f;
+        while (t < weaponRecoilDuration)
+        {
+            t += Time.deltaTime;
+            weaponHolder.localPosition = Vector3.Lerp(recoilPos, basePos, t / weaponRecoilDuration);
+            yield return null;
+        }
+        weaponHolder.localPosition = basePos;
     }
 
     public void PerformShoot()
@@ -398,6 +489,9 @@ public class PlayerController : MonoBehaviour
         if (b == null) b = bulletGO.AddComponent<Bullet>();
         b.Init(dir, gameObject, bulletDamage);
         AudioManager.Instance?.PlayShoot();
+        if (recoilRoutine != null) StopCoroutine(recoilRoutine);
+        recoilRoutine = StartCoroutine(WeaponRecoilRoutine());
+        animator?.SetTrigger("Shoot");
     }
 
     // Dibujar el radio del ataque en el Editor para visualización

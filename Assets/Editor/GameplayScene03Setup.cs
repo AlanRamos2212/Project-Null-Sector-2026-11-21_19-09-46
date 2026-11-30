@@ -265,6 +265,13 @@ public static class GameplayScene03Setup
         var pc = player.AddComponent<PlayerController>();
         var groundCheck = new GameObject("GroundCheck"); groundCheck.transform.SetParent(player.transform); groundCheck.transform.localPosition = new Vector3(0, -0.98f, 0);
         var meleeCheck = new GameObject("MeleeCheck"); meleeCheck.transform.SetParent(player.transform); meleeCheck.transform.localPosition = new Vector3(0.8f, 0, 0);
+        var weaponHolder = new GameObject("WeaponHolder"); weaponHolder.transform.SetParent(player.transform);
+        weaponHolder.transform.localPosition = new Vector3(0.35f, -0.15f, 0f); weaponHolder.transform.localScale = Vector3.one * 0.15f;
+        var weaponSr = weaponHolder.AddComponent<SpriteRenderer>();
+        var weaponSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/2D_sci-fi_weapon/Sprites/blue/gun_blue.png");
+        weaponSr.sprite = weaponSprite; weaponSr.sortingOrder = 12; weaponSr.enabled = true;
+        weaponHolder.SetActive(true);
+
         var inputAsset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Settings/InputSystem_Actions.inputactions");
         var so = new SerializedObject(pc);
         so.FindProperty("moveSpeed").floatValue = 6f; so.FindProperty("jumpForce").floatValue = 12f;
@@ -273,6 +280,9 @@ public static class GameplayScene03Setup
         so.FindProperty("meleeCheckTransform").objectReferenceValue = meleeCheck.transform; so.FindProperty("meleeCheckRadius").floatValue = 0.6f;
         so.FindProperty("hasWeapon").boolValue = true;
         so.FindProperty("equippedWeaponName").stringValue = "Pulse Blaster";
+        so.FindProperty("weaponHolder").objectReferenceValue = weaponHolder.transform;
+        so.FindProperty("weaponSpriteRenderer").objectReferenceValue = weaponSr;
+        if (weaponSprite != null) so.FindProperty("defaultWeaponSprite").objectReferenceValue = weaponSprite;
         if (inputAsset != null) so.FindProperty("inputActions").objectReferenceValue = inputAsset;
         so.ApplyModifiedPropertiesWithoutUndo();
         return player;
