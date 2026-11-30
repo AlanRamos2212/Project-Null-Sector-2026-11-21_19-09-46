@@ -66,11 +66,12 @@ public class PlayerController : MonoBehaviour
     private Vector2 moveInput;
     private bool isGrounded;
     private bool wasGrounded;
-    private bool isJumping; // Flag para evitar doble salto no deseado
+    private int jumpsUsed; // Número de saltos realizados (salto desde suelo + doble salto)
     private float coyoteTimeCounter;
     private float jumpBufferCounter;
     [SerializeField] private float coyoteTime = 0.1f;
     [SerializeField] private float jumpBufferTime = 0.1f;
+    [SerializeField] private int maxJumps = 2;
 
     // Referencias a sistemas externos (asignados por GameManager o Inspector)
     private HealthSystem healthSystem;
@@ -199,23 +200,14 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        // Verificar si está en suelo (usando el Transform y Radio configurados)
-        if (groundCheckPoint != null)
-        {
-            isGrounded = Physics2D.OverlapCircle(groundCheckPoint.position, groundCheckRadius, groundLayer);
-        }
-        else
-        {
-            // Fallback: simple raycast hacia abajo
-            float extentsY = col2D != null ? col2D.bounds.extents.y : 0.5f;
-            isGrounded = Physics2D.Raycast(transform.position, Vector2.down, 0.1f + extentsY, groundLayer);
-        }
+        // Verificar si está en suelo, ignorando los colliders del propio Player
+        isGrounded = CheckGrounded();
 
         // Coyote time / jump buffer / landing
         if (isGrounded && rb.linearVelocity.y <= 0.01f)
         {
             coyoteTimeCounter = coyoteTime;
-            isJumping = false;
+            jumpsUsed = 0;
         }
         else
         {
@@ -245,6 +237,34 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    private bool CheckGrounded()
+    {
+        if (groundCheckPoint != null)
+        {
+            Collider2D[] overlaps = Physics2D.OverlapCircleAll(groundCheckPoint.position, groundCheckRadius, groundLayer);
+            foreach (Collider2D hit in overlaps)
+            {
+                if (hit == null) continue;
+                if (hit.transform.root == transform.root) continue;
+                if (rb != null && hit.attachedRigidbody == rb) continue;
+                return true;
+            }
+            return false;
+        }
+
+        // Fallback: raycast hacia abajo, ignorando los hits del propio Player
+        float extentsY = col2D != null ? col2D.bounds.extents.y : 0.5f;
+        RaycastHit2D[] hits = Physics2D.RaycastAll(transform.position, Vector2.down, 0.1f + extentsY, groundLayer);
+        foreach (RaycastHit2D hit in hits)
+        {
+            if (hit.collider == null) continue;
+            if (hit.collider.transform.root == transform.root) continue;
+            if (rb != null && hit.collider.attachedRigidbody == rb) continue;
+            return true;
+        }
+        return false;
+    }
+
     private void FixedUpdate()
     {
         if (!CanMove) return;
@@ -255,10 +275,10 @@ public class PlayerController : MonoBehaviour
             spriteRenderer.flipX = moveInput.x < 0;
 
         // Salto con coyote time + jump buffer
-        if (jumpBufferCounter > 0f && coyoteTimeCounter > 0f && !isJumping)
+        if (jumpBufferCounter > 0f && jumpsUsed < maxJumps && (coyoteTimeCounter > 0f || jumpsUsed > 0))
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
-            isJumping = true;
+            jumpsUsed++;
             jumpBufferCounter = 0f;
             coyoteTimeCounter = 0f;
             AudioManager.Instance?.PlayJump();

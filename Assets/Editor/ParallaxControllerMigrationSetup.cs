@@ -16,7 +16,6 @@ public static class ParallaxControllerMigrationSetup
     private const string Scene03Path = "Assets/Scenes/03_SubnivelesCorp.unity";
     private const string ControllerObjectName = "ParallaxController";
     private const string ForegroundObjectName = "BG_Foreground";
-    private const string ForegroundSpritePath = "Assets/Backgrounds/Zone03/Zone03_Near.png";
 
     private struct ControllerLayerConfig
     {
@@ -46,8 +45,7 @@ public static class ParallaxControllerMigrationSetup
         new ControllerLayerConfig("BG_Far", 0.9f, 0.1f, true),
         new ControllerLayerConfig("BG_Mid", 0.65f, 0.1f, true),
         new ControllerLayerConfig("BG_Near", 0.35f, 0.1f, true),
-        new ControllerLayerConfig("Grid", 0f, 0f, false),
-        new ControllerLayerConfig(ForegroundObjectName, -0.25f, 0.1f, true)
+        new ControllerLayerConfig("Grid", 0f, 0f, false)
     };
 
     [MenuItem("Tools/Polish Zones/Apply ParallaxController")]
@@ -103,14 +101,18 @@ public static class ParallaxControllerMigrationSetup
             controller = Undo.AddComponent<ParallaxController>(controllerRoot);
 
         ControllerLayerConfig[] configs = zone03 ? Zone03Layers : Zone02Layers;
-        bool createForegroundVisual = zone03 && FindRootObject(ForegroundObjectName) == null;
+
+        if (zone03)
+        {
+            GameObject foreground = FindRootObject(ForegroundObjectName);
+            if (foreground != null)
+                Undo.DestroyObjectImmediate(foreground);
+        }
 
         var layerObjects = new List<GameObject>(configs.Length);
         foreach (ControllerLayerConfig config in configs)
         {
             GameObject go = GetOrCreateRootObject(config.Name);
-            if (createForegroundVisual && config.Name == ForegroundObjectName)
-                ConfigureForegroundVisual(go);
             layerObjects.Add(go);
         }
 
@@ -163,27 +165,6 @@ public static class ParallaxControllerMigrationSetup
         go = new GameObject(name);
         Undo.RegisterCreatedObjectUndo(go, "Create " + name);
         return go;
-    }
-
-    private static void ConfigureForegroundVisual(GameObject go)
-    {
-        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ForegroundSpritePath);
-
-        SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
-        if (sr == null)
-            sr = Undo.AddComponent<SpriteRenderer>(go);
-
-        if (sr != null)
-        {
-            sr.sprite = sprite;
-            sr.color = new Color(0.05f, 0.07f, 0.10f, 0.55f);
-            sr.sortingOrder = 20;
-            sr.drawMode = SpriteDrawMode.Tiled;
-            sr.size = new Vector2(110f, 6.14f);
-        }
-
-        go.transform.localScale = Vector3.one;
-        go.transform.position = new Vector3(10f, -5.14f, 0f);
     }
 
     private static void RemoveLegacyParallaxLayers(List<GameObject> layerObjects)

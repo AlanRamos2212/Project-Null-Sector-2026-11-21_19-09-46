@@ -62,8 +62,15 @@ public static class AstronautAnimatorSetup
         }
 
         AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
-        if (controller == null || !ControllerIsValid(controller))
+        UnityEngine.Object[] controllerAssets = AssetDatabase.LoadAllAssetsAtPath(ControllerPath);
+        int assetStateCount = controllerAssets == null ? 0 : controllerAssets.OfType<AnimatorState>().Count();
+        bool hasOrphanStates = assetStateCount != StateNames.Length;
+        if (controller == null || !ControllerIsValid(controller) || hasOrphanStates)
+        {
+            if (hasOrphanStates)
+                AssetDatabase.DeleteAsset(ControllerPath);
             controller = BuildController();
+        }
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
@@ -137,6 +144,10 @@ public static class AstronautAnimatorSetup
 
         clip.frameRate = spec.Fps;
         clip.wrapMode = spec.Wrap;
+
+        AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+        settings.loopTime = spec.Wrap == WrapMode.Loop || spec.Wrap == WrapMode.PingPong;
+        AnimationUtility.SetAnimationClipSettings(clip, settings);
 
         EditorCurveBinding binding = EditorCurveBinding.FloatCurve(string.Empty, typeof(SpriteRenderer), "m_Sprite");
         AnimationUtility.SetObjectReferenceCurve(clip, binding, null);

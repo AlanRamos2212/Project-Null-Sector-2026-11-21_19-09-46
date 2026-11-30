@@ -40,10 +40,9 @@ public static class ZoneBackgroundSceneSetup
 
     private static readonly LayerConfig[] Zone03Layers =
     {
-        new LayerConfig("BG_Far", "Assets/Backgrounds/Zone03/Zone03_Far.png", new Color(1f, 1f, 1f, 0.9f), -30, new Vector2(0.1f, 0.05f), new Vector3(4f, 1.2f, 1f), new Vector3(10f, 7.14f, 0f)),
-        new LayerConfig("BG_Mid", "Assets/Backgrounds/Zone03/Zone03_Mid.png", new Color(0.9f, 0.95f, 1f, 0.65f), -20, new Vector2(0.25f, 0.1f), new Vector3(4f, 1.2f, 1f), new Vector3(10f, 1f, 0f)),
-        new LayerConfig("BG_Near", "Assets/Backgrounds/Zone03/Zone03_Near.png", new Color(0.85f, 0.9f, 1f, 0.35f), -10, new Vector2(0.45f, 0.15f), new Vector3(4f, 1.2f, 1f), new Vector3(10f, -5.14f, 0f)),
-        new LayerConfig("BG_Foreground", "Assets/Backgrounds/Zone03/Zone03_Near.png", new Color(0.05f, 0.07f, 0.10f, 0.55f), 20, Vector2.zero, Vector3.one, new Vector3(10f, -5.14f, 0f), new Vector2(110f, 6.14f))
+        new LayerConfig("BG_Far", "Assets/Backgrounds/Zone03/Zone03_Far.png", new Color(1f, 1f, 1f, 0.9f), -30, new Vector2(0.1f, 0.05f), new Vector3(4f, 1f, 1f), new Vector3(10f, 5.12f, 0f)),
+        new LayerConfig("BG_Mid", "Assets/Backgrounds/Zone03/Zone03_Mid.png", new Color(0.9f, 0.95f, 1f, 0.65f), -20, new Vector2(0.25f, 0.1f), new Vector3(4f, 1f, 1f), new Vector3(10f, 0f, 0f)),
+        new LayerConfig("BG_Near", "Assets/Backgrounds/Zone03/Zone03_Near.png", new Color(0.85f, 0.9f, 1f, 0.35f), -10, new Vector2(0.45f, 0.15f), new Vector3(4f, 1f, 1f), new Vector3(10f, -5.12f, 0f))
     };
 
     [MenuItem("Tools/Polish Zones/Apply Backgrounds To Scenes")]

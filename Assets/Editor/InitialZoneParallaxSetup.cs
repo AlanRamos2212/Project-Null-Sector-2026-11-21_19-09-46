@@ -35,9 +35,9 @@ public static class InitialZoneParallaxSetup
 
     private static readonly LayerConfig[] Layers =
     {
-        new LayerConfig("BG_Far", new Color(1f, 1f, 1f, 0.9f), -30, new Vector3(10f, 7.14f, 0f), SpriteFarPath),
-        new LayerConfig("BG_Mid", new Color(0.9f, 0.95f, 1f, 0.65f), -20, new Vector3(10f, 1f, 0f), SpriteMidPath),
-        new LayerConfig("BG_Near", new Color(0.85f, 0.9f, 1f, 0.35f), -10, new Vector3(10f, -5.14f, 0f), SpriteNearPath)
+        new LayerConfig("BG_Far", new Color(1f, 1f, 1f, 0.9f), -30, new Vector3(10f, 5.12f, 0f), SpriteFarPath),
+        new LayerConfig("BG_Mid", new Color(0.9f, 0.95f, 1f, 0.65f), -20, new Vector3(10f, 0f, 0f), SpriteMidPath),
+        new LayerConfig("BG_Near", new Color(0.85f, 0.9f, 1f, 0.35f), -10, new Vector3(10f, -5.12f, 0f), SpriteNearPath)
     };
 
     [MenuItem("Tools/Polish Initial Zone/Ensure Parallax Background")]
@@ -92,7 +92,7 @@ public static class InitialZoneParallaxSetup
                 {
                     sr.drawMode = SpriteDrawMode.Tiled;
                     sr.sprite = sprite;
-                    sr.size = new Vector2(sprite.bounds.size.x * 4f, sprite.bounds.size.y * 1.2f);
+                    sr.size = new Vector2(sprite.bounds.size.x * 4f, sprite.bounds.size.y);
                 }
 
                 sr.color = layer.Color;
