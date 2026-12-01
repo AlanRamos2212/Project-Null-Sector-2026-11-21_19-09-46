@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
 [RequireComponent(typeof(HealthSystem), typeof(Animator))]
 public sealed class BossGolemController : MonoBehaviour
@@ -40,12 +42,23 @@ public sealed class BossGolemController : MonoBehaviour
     [SerializeField, Min(0f)] private float meleeAttackDuration = 0.58f;
     [SerializeField, Min(0f)] private float laserDamage = 18f;
     [SerializeField, Min(0f)] private float laserCastDuration = 0.8f;
-    [SerializeField, Min(0f)] private float laserHitDelay = 0.12f;
+    [SerializeField, Min(0f)] private float laserHitDelay = 0.25f;
     [SerializeField, Min(0f)] private float laserBeamDuration = 0.9f;
     [SerializeField, Min(1f)] private float laserRange = 25f;
     [SerializeField, Min(0.1f)] private float laserThickness = 0.75f;
     [SerializeField, Range(0.1f, 0.9f)] private float phaseTwoHealthThreshold = 0.5f;
     [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.75f;
+
+    [Header("Escalado")]
+    [SerializeField] private float maxAggressionTime = 75f;
+    [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.72f;
+
+    [Header("Colapso/Victoria")]
+    [SerializeField] private string nextSceneName = "05_NuevaZona";
+    [SerializeField, Min(0f)] private float collapseDelay = 0.8f;
+    [SerializeField, Min(0f)] private float fallWaitTimeout = 4f;
+    [SerializeField] private float fallYThreshold = -12f;
+
     [SerializeField, Min(0f)] private float victoryDelayAfterDeath = 1.35f;
     [SerializeField, Min(0f)] private float attackShakeDuration = 0.18f;
     [SerializeField, Min(0f)] private float attackShakeIntensity = 0.12f;
@@ -53,6 +66,12 @@ public sealed class BossGolemController : MonoBehaviour
     [SerializeField, Min(0f)] private float phaseShakeIntensity = 0.24f;
     [SerializeField, Min(0f)] private float victoryShakeDuration = 0.6f;
     [SerializeField, Min(0f)] private float victoryShakeIntensity = 0.3f;
+
+    [Header("Movement")]
+    [SerializeField] private bool followPlayer = true;
+    [SerializeField, Min(0f)] private float moveSpeed = 2.5f;
+    [SerializeField] private float minFollowX = -3f;
+    [SerializeField] private float maxFollowX = 27f;
 
     [Header("Rewards")]
     [SerializeField, Min(0)] private int scoreReward = 1000;
@@ -78,10 +97,13 @@ public sealed class BossGolemController : MonoBehaviour
     private Vector2 lockedTargetPosition;
     private float attackDirection = 1f;
     private float stateTimer;
+    private float fightTimer;
     private bool defeated;
     private bool attackApplied;
     private bool laserBeamStarted;
     private bool phaseTwo;
+    private float lastHealthPercentage = 1f;
+    private Coroutine damageFlashRoutine;
     private static readonly int AppearState = Animator.StringToHash("Appear");
     private static readonly int IdleState = Animator.StringToHash("Idle");
     private static readonly int TelegraphState = Animator.StringToHash("Glow");
@@ -138,13 +160,17 @@ public sealed class BossGolemController : MonoBehaviour
             OnBossHealthChanged?.Invoke(healthSystem.GetHealthPercentage);
         }
 
+        lastHealthPercentage = healthSystem != null ? healthSystem.GetHealthPercentage : 1f;
         SetTelegraphVisible(false);
 
         CacheUIManager();
         uiManager?.BindBoss(this);
 
         if (!defeated)
+        {
+            SetBossCollidersEnabled(false);
             BeginAppear();
+        }
     }
 
     private void OnDisable()
@@ -178,12 +204,19 @@ public sealed class BossGolemController : MonoBehaviour
         }
 
         stateTimer += Time.deltaTime;
+        if (CurrentState != BossState.Appear)
+            fightTimer += Time.deltaTime;
+
+        FollowPlayer();
 
         switch (CurrentState)
         {
             case BossState.Appear:
                 if (HasAnimationFinished(AppearState, appearFallbackDuration))
+                {
+                    SetBossCollidersEnabled(true);
                     EnterState(BossState.Idle, IdleState);
+                }
                 break;
 
             case BossState.Idle:
@@ -207,8 +240,30 @@ public sealed class BossGolemController : MonoBehaviour
         }
     }
 
+    private void FacePlayer()
+    {
+        if (playerTarget == null || spriteRenderer == null) return;
+        float dir = playerTarget.position.x - transform.position.x;
+        if (Mathf.Abs(dir) < 0.01f) return;
+        spriteRenderer.flipX = dir < 0f;
+    }
+
+    private void FollowPlayer()
+    {
+        if (!followPlayer || playerTarget == null || CurrentState == BossState.Dormant || CurrentState == BossState.Appear || CurrentState == BossState.Telegraph || CurrentState == BossState.Attack || CurrentState == BossState.Dead) return;
+        if (CurrentState != BossState.Idle && CurrentState != BossState.Recover) return;
+        FacePlayer();
+        float targetX = Mathf.Clamp(playerTarget.position.x, minFollowX, maxFollowX);
+        Vector3 pos = transform.position;
+        float dx = targetX - pos.x;
+        if (Mathf.Abs(dx) < 1.6f) return;
+        pos.x = Mathf.MoveTowards(pos.x, targetX, moveSpeed * (phaseTwo ? 1.15f : 1f) * Time.deltaTime);
+        transform.position = pos;
+    }
+
     private void BeginAppear()
     {
+        fightTimer = 0f;
         AudioManager.Instance?.PlayBossMusic();
         AudioManager.Instance?.PlayBossRoar();
         uiManager?.ShowVoiceMessage("LA VOZ: Firma masiva detectada. Protocolo de contención activo.", 4.5f);
@@ -250,10 +305,12 @@ public sealed class BossGolemController : MonoBehaviour
             attackTelegraph.startColor = new Color(1f, 0.85f, 0.2f, 1f);
             attackTelegraph.endColor = new Color(1f, 0.28f, 0.05f, 1f);
             if (animator != null) animator.Play(MeleeState, 0, 0f);
+            AudioManager.Instance?.PlayHit();
         }
         else if (animator != null)
         {
             animator.Play(LaserCastState, 0, 0f);
+            AudioManager.Instance?.PlayBossWarning();
         }
     }
 
@@ -277,9 +334,11 @@ public sealed class BossGolemController : MonoBehaviour
         {
             laserBeamStarted = true;
             if (animator != null) animator.Play(LaserBeamState, 0, 0f);
-            AudioManager.Instance?.PlayShoot();
+            AudioManager.Instance?.PlayBossLaser();
+            SpawnLaserMuzzle(new Vector3(GetAttackOriginX(), lockedTargetPosition.y, transform.position.z - 0.1f), attackDirection);
             UpdateTelegraphLine(true);
             SetTelegraphVisible(true);
+            cameraFollow?.Shake(0.12f, 0.08f);
         }
 
         if (laserBeamStarted && !attackApplied && stateTimer >= laserCastDuration + laserHitDelay)
@@ -310,7 +369,8 @@ public sealed class BossGolemController : MonoBehaviour
         AudioManager.Instance?.PlayHit();
         AudioManager.Instance?.PlayPlayerHurt();
         cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
-        DamagePlayer(meleeDamage * (phaseTwo ? 1.2f : 1f));
+        float damageScale = (phaseTwo ? 1.2f : 1f) * Mathf.Lerp(1f, 1.15f, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
+        DamagePlayer(meleeDamage * damageScale);
     }
 
     private void ApplyLaserAttack()
@@ -331,7 +391,8 @@ public sealed class BossGolemController : MonoBehaviour
             AudioManager.Instance?.PlayHit();
             AudioManager.Instance?.PlayPlayerHurt();
             cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
-            DamagePlayer(laserDamage * (phaseTwo ? 1.2f : 1f));
+            float damageScale = (phaseTwo ? 1.2f : 1f) * Mathf.Lerp(1f, 1.15f, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
+            DamagePlayer(laserDamage * damageScale);
         }
     }
 
@@ -420,14 +481,66 @@ public sealed class BossGolemController : MonoBehaviour
         UnityEngine.Object.Destroy(impact, 1f);
     }
 
+    private static void SpawnLaserMuzzle(Vector3 position, float direction)
+    {
+        var muzzle = new GameObject("BossLaserMuzzle");
+        muzzle.transform.position = position;
+        var particles = muzzle.AddComponent<ParticleSystem>();
+        var main = particles.main;
+        main.playOnAwake = false;
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        main.loop = false;
+        main.duration = 0.08f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 4f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+        main.startColor = new Color(1f, 0.35f, 0.08f, 1f);
+        main.maxParticles = 12;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        var emission = particles.emission;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
+        var shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Circle;
+        shape.radius = 0.08f;
+        float angle = direction >= 0f ? 0f : 180f;
+        var velocity = particles.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        velocity.x = Mathf.Cos(angle * Mathf.Deg2Rad) * 1.5f;
+        velocity.y = 0f;
+        var fade = particles.colorOverLifetime;
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(new Color(1f, 0.55f, 0.1f), 0f), new GradientColorKey(new Color(1f, 0.15f, 0.02f), 1f) },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        fade.color = gradient;
+        var renderer = muzzle.GetComponent<ParticleSystemRenderer>();
+        renderer.sortingOrder = 30;
+        var shader = Shader.Find("Sprites/Default");
+        if (shader != null)
+        {
+            var muzzleMaterial = new Material(shader);
+            renderer.sharedMaterial = muzzleMaterial;
+            UnityEngine.Object.Destroy(muzzleMaterial, 0.6f);
+        }
+        particles.Play();
+        UnityEngine.Object.Destroy(muzzle, 0.5f);
+    }
+
+    private float GetTimeAggressionMultiplier()
+    {
+        return Mathf.Lerp(1f, maxTimeAggressionMultiplier, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
+    }
+
     private float GetIdleDuration()
     {
-        return idleDuration * (phaseTwo ? phaseTwoTimingMultiplier : 1f);
+        return idleDuration * (phaseTwo ? phaseTwoTimingMultiplier : 1f) * GetTimeAggressionMultiplier();
     }
 
     private float GetTelegraphDuration()
     {
-        return telegraphDuration * (phaseTwo ? phaseTwoTimingMultiplier : 1f);
+        return telegraphDuration * (phaseTwo ? phaseTwoTimingMultiplier : 1f) * GetTimeAggressionMultiplier();
     }
 
     private void EnsureTelegraphLine()
@@ -484,11 +597,21 @@ public sealed class BossGolemController : MonoBehaviour
             float beamY = lockedTargetPosition.y;
             start = new Vector3(originX, beamY, transform.position.z - 0.1f);
             end = new Vector3(originX + attackDirection * laserRange, beamY, transform.position.z - 0.1f);
-            float width = laserActive ? 0.45f : 0.18f;
+            float width = laserActive ? laserThickness * 2f : Mathf.Max(0.2f, laserThickness * 1.6f);
             attackTelegraph.startWidth = width;
             attackTelegraph.endWidth = width;
-            attackTelegraph.startColor = laserActive ? new Color(1f, 0.08f, 0.05f, 1f) : new Color(1f, 0.45f, 0.12f, 0.85f);
-            attackTelegraph.endColor = attackTelegraph.startColor;
+            if (laserActive)
+            {
+                attackTelegraph.startColor = new Color(1f, 0.12f, 0.06f, 0.95f);
+                attackTelegraph.endColor = attackTelegraph.startColor;
+            }
+            else
+            {
+                float pulse = 0.25f + Mathf.PingPong(Time.time * 3f, 0.2f);
+                var warningColor = new Color(1f, 0.45f, 0.12f, pulse);
+                attackTelegraph.startColor = warningColor;
+                attackTelegraph.endColor = warningColor;
+            }
         }
 
         attackTelegraph.SetPosition(0, start);
@@ -499,6 +622,16 @@ public sealed class BossGolemController : MonoBehaviour
     {
         if (attackTelegraph != null)
             attackTelegraph.enabled = visible;
+    }
+
+    private void SetBossCollidersEnabled(bool enabled)
+    {
+        if (bossColliders == null) return;
+        foreach (Collider2D bossCollider in bossColliders)
+        {
+            if (bossCollider != null)
+                bossCollider.enabled = enabled;
+        }
     }
 
     private void EnterState(BossState newState, int animatorState)
@@ -526,14 +659,25 @@ public sealed class BossGolemController : MonoBehaviour
     {
         OnBossHealthChanged?.Invoke(healthPercentage);
 
+        bool damaged = healthPercentage < lastHealthPercentage - 0.0001f;
+        lastHealthPercentage = healthPercentage;
+        if (damaged && !defeated && spriteRenderer != null)
+        {
+            if (damageFlashRoutine != null) StopCoroutine(damageFlashRoutine);
+            damageFlashRoutine = StartCoroutine(DamageFlashRoutine());
+        }
+
         if (!phaseTwo && healthPercentage > 0f && healthPercentage <= phaseTwoHealthThreshold)
         {
             phaseTwo = true;
             if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 0.82f, 0.74f, 1f);
             CreatePhaseTwoEmbers();
+            SpawnImpact(transform.position, new Color(1f, 0.35f, 0.08f, 1f), 1.8f);
             cameraFollow?.SetAlarmPhaseTwo(true);
             AudioManager.Instance?.PlayBossRoar();
             cameraFollow?.Shake(phaseShakeDuration, phaseShakeIntensity);
+            if (uiManager == null) CacheUIManager();
+            uiManager?.DimScreenPulse(0.55f, 0.2f, 1.2f, 0.4f);
             uiManager?.ShowVoiceMessage("LA VOZ: Sobrecarga detectada. Prioriza evitar la línea de fuego.", 4f);
         }
     }
@@ -595,11 +739,19 @@ public sealed class BossGolemController : MonoBehaviour
             animator.Play(DeathState, 0, 0f);
         }
 
+        if (damageFlashRoutine != null)
+        {
+            StopCoroutine(damageFlashRoutine);
+            damageFlashRoutine = null;
+        }
+
         SetTelegraphVisible(false);
 
         OnBossDefeated?.Invoke();
+        AudioManager.Instance?.PlayBossRoar();
         AudioManager.Instance?.PlayEnemyDeath();
         SpawnImpact(transform.position, new Color(1f, 0.52f, 0.12f, 1f), 2.2f);
+        SpawnImpact(transform.position + Vector3.up * 0.5f, new Color(1f, 0.6f, 0.1f, 1f), 1.4f);
         cameraFollow?.Shake(victoryShakeDuration, victoryShakeIntensity);
         if (playerController == null) CachePlayerComponents();
         playerController?.EnableInput(false);
@@ -613,18 +765,98 @@ public sealed class BossGolemController : MonoBehaviour
 
         GameManager gameManager = GameManager.Instance;
         if (gameManager != null)
-        {
             gameManager.AddScore(scoreReward);
-            gameManager.RequestVictory();
-            yield break;
-        }
 
         CacheUIManager();
-
+        uiManager?.ShowVoiceMessage("LA VOZ: Núcleo colapsando. No mires abajo.", 2.5f);
         AudioManager.Instance?.PlayVictory();
-        uiManager?.ShowHUD(false);
-        uiManager?.ShowVictory(true);
-        Time.timeScale = 0f;
-        Debug.LogWarning("[BossGolemController] GameManager missing; showing local arena victory without score persistence.", this);
+        cameraFollow?.Shake(0.8f, 0.25f);
+        uiManager?.DimScreenPulse(0.35f, 0.2f, 0.8f, 0.2f);
+
+        yield return new WaitForSecondsRealtime(collapseDelay);
+
+        CollapseArenaFloor();
+        if (cameraFollow != null)
+            cameraFollow.SetBounds(new Vector2(-999f, -999f), new Vector2(999f, 999f));
+        if (playerController == null) CachePlayerComponents();
+        playerController?.EnableInput(false);
+
+        float t = 0f;
+        while (t < fallWaitTimeout)
+        {
+            t += Time.unscaledDeltaTime;
+            if (playerTarget != null && playerTarget.position.y < fallYThreshold)
+                break;
+            yield return null;
+        }
+
+        uiManager?.DimScreen(1f, 0.6f);
+        yield return new WaitForSecondsRealtime(0.7f);
+
+        if (gameManager != null)
+            gameManager.LoadScene(nextSceneName);
+        else
+            UnityEngine.SceneManagement.SceneManager.LoadScene(nextSceneName);
+    }
+
+    private void CollapseArenaFloor()
+    {
+        GameObject ground = GameObject.Find("Ground");
+        if (ground != null)
+        {
+            Collider2D[] groundColliders = ground.GetComponentsInChildren<Collider2D>(true);
+            foreach (Collider2D groundCollider in groundColliders)
+            {
+                if (groundCollider != null)
+                    groundCollider.enabled = false;
+            }
+
+            Renderer[] groundRenderers = ground.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer groundRenderer in groundRenderers)
+            {
+                if (groundRenderer != null)
+                    groundRenderer.enabled = false;
+            }
+        }
+
+        Tilemap tilemap = UnityEngine.Object.FindAnyObjectByType<Tilemap>();
+        if (tilemap != null)
+        {
+            tilemap.ClearAllTiles();
+            TilemapRenderer tilemapRenderer = tilemap.GetComponent<TilemapRenderer>();
+            if (tilemapRenderer != null)
+                tilemapRenderer.enabled = false;
+        }
+
+        GameObject[] rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
+        foreach (GameObject rootObject in rootObjects)
+        {
+            if (rootObject == null || !rootObject.name.StartsWith("Platform_", StringComparison.Ordinal))
+                continue;
+
+            Collider2D[] platformColliders = rootObject.GetComponentsInChildren<Collider2D>(true);
+            foreach (Collider2D platformCollider in platformColliders)
+            {
+                if (platformCollider != null)
+                    platformCollider.enabled = false;
+            }
+
+            Renderer[] platformRenderers = rootObject.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer platformRenderer in platformRenderers)
+            {
+                if (platformRenderer != null)
+                    platformRenderer.enabled = false;
+            }
+        }
+    }
+
+    private System.Collections.IEnumerator DamageFlashRoutine()
+    {
+        if (spriteRenderer == null) yield break;
+        Color baseColor = phaseTwo ? new Color(1f, 0.82f, 0.74f, 1f) : Color.white;
+        spriteRenderer.color = Color.white;
+        yield return new WaitForSecondsRealtime(0.06f);
+        if (spriteRenderer != null)
+            spriteRenderer.color = baseColor;
     }
 }

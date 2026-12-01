@@ -52,6 +52,10 @@ public class UIManager : MonoBehaviour
     [SerializeField] private Text bossHealthText;
     [SerializeField, Min(0.1f)] private float bossHealthBarSpeed = 1.8f;
 
+    [Header("FX Pantalla")]
+    [SerializeField] private CanvasGroup screenDimGroup;
+    [SerializeField] private Image screenDimImage;
+
     // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
     private HealthSystem healthSystem;
     private GameManager gameManager;
@@ -63,6 +67,7 @@ public class UIManager : MonoBehaviour
     private float bossHealthTarget = 1f;
     private Coroutine panelPresentationRoutine;
     private GameObject presentedEndPanel;
+    private Coroutine screenDimRoutine;
 
     // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
     public Transform CinemachineTarget { get; set; }
@@ -121,6 +126,13 @@ public class UIManager : MonoBehaviour
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
+
+        if (screenDimGroup != null)
+        {
+            screenDimGroup.alpha = 0f;
+            screenDimGroup.blocksRaycasts = false;
+            screenDimGroup.gameObject.SetActive(true);
+        }
     }
 
     private void Start()
@@ -542,6 +554,136 @@ public class UIManager : MonoBehaviour
             // Ejemplo: GetComponent<Canvas>().material = isCritical ? criticalMaterial : null;
             // Por ahora, solo registramos en consola.
             // Debug.Log($"[UIManager] Efecto CRT {(isCritical ? "activado" : "desactivado")}");
+        }
+    }
+
+    public void SetScreenDim(float alpha)
+    {
+        if (screenDimGroup == null) return;
+        if (screenDimRoutine != null)
+        {
+            StopCoroutine(screenDimRoutine);
+            screenDimRoutine = null;
+        }
+
+        screenDimGroup.gameObject.SetActive(true);
+        screenDimGroup.alpha = Mathf.Clamp01(alpha);
+        screenDimGroup.blocksRaycasts = screenDimGroup.alpha > 0f;
+    }
+
+    public void DimScreen(float targetAlpha, float duration)
+    {
+        if (screenDimGroup == null) return;
+        if (screenDimRoutine != null)
+        {
+            StopCoroutine(screenDimRoutine);
+            screenDimRoutine = null;
+        }
+
+        screenDimGroup.gameObject.SetActive(true);
+        screenDimRoutine = StartCoroutine(DimScreenRoutine(Mathf.Clamp01(targetAlpha), Mathf.Max(0f, duration)));
+    }
+
+    public Coroutine DimScreenPulse(float targetAlpha = 0.75f, float fadeIn = 0.25f, float hold = 2f, float fadeOut = 0.35f)
+    {
+        if (screenDimGroup == null) return null;
+        if (screenDimRoutine != null)
+        {
+            StopCoroutine(screenDimRoutine);
+            screenDimRoutine = null;
+        }
+
+        screenDimGroup.gameObject.SetActive(true);
+        screenDimRoutine = StartCoroutine(DimScreenPulseRoutine(
+            Mathf.Clamp01(targetAlpha),
+            Mathf.Max(0f, fadeIn),
+            Mathf.Max(0f, hold),
+            Mathf.Max(0f, fadeOut)));
+        return screenDimRoutine;
+    }
+
+    private IEnumerator DimScreenRoutine(float targetAlpha, float duration)
+    {
+        float start = screenDimGroup.alpha;
+        if (duration <= 0f)
+        {
+            screenDimGroup.alpha = targetAlpha;
+            screenDimGroup.blocksRaycasts = targetAlpha > 0f;
+            screenDimRoutine = null;
+            yield break;
+        }
+
+        float t = 0f;
+        while (t < duration)
+        {
+            if (screenDimGroup == null)
+            {
+                screenDimRoutine = null;
+                yield break;
+            }
+
+            t += Time.unscaledDeltaTime;
+            screenDimGroup.alpha = Mathf.Lerp(start, targetAlpha, Mathf.Clamp01(t / duration));
+            screenDimGroup.blocksRaycasts = screenDimGroup.alpha > 0f;
+            yield return null;
+        }
+
+        if (screenDimGroup != null)
+        {
+            screenDimGroup.alpha = targetAlpha;
+            screenDimGroup.blocksRaycasts = targetAlpha > 0f;
+        }
+        screenDimRoutine = null;
+    }
+
+    private IEnumerator DimScreenPulseRoutine(float targetAlpha, float fadeIn, float hold, float fadeOut)
+    {
+        yield return DimScreenLerpRoutine(targetAlpha, fadeIn);
+        if (screenDimGroup == null)
+        {
+            screenDimRoutine = null;
+            yield break;
+        }
+
+        if (hold > 0f)
+            yield return new WaitForSecondsRealtime(hold);
+
+        if (screenDimGroup == null)
+        {
+            screenDimRoutine = null;
+            yield break;
+        }
+
+        yield return DimScreenLerpRoutine(0f, fadeOut);
+        screenDimRoutine = null;
+    }
+
+    private IEnumerator DimScreenLerpRoutine(float targetAlpha, float duration)
+    {
+        if (screenDimGroup == null) yield break;
+
+        float start = screenDimGroup.alpha;
+        if (duration <= 0f)
+        {
+            screenDimGroup.alpha = targetAlpha;
+            screenDimGroup.blocksRaycasts = targetAlpha > 0f;
+            yield break;
+        }
+
+        float t = 0f;
+        while (t < duration)
+        {
+            if (screenDimGroup == null) yield break;
+            t += Time.unscaledDeltaTime;
+            screenDimGroup.alpha = Mathf.Lerp(start, targetAlpha, Mathf.Clamp01(t / duration));
+            screenDimGroup.blocksRaycasts = screenDimGroup.alpha > 0f;
+            yield return null;
+        }
+
+        if (screenDimGroup != null)
+        {
+            screenDimGroup.alpha = targetAlpha;
+            screenDimGroup.blocksRaycasts = targetAlpha > 0f;
         }
     }
 

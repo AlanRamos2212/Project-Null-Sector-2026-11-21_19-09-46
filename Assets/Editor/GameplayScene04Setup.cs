@@ -92,12 +92,314 @@ public static class GameplayScene04Setup
         fSo.FindProperty("minBounds").vector2Value = new Vector2(5.85f,-0.5f); fSo.FindProperty("maxBounds").vector2Value = new Vector2(18f,2.5f);
         fSo.ApplyModifiedPropertiesWithoutUndo();
 
+        EnsureManagers(scene);
         EnsureInBuildSettings(ScenePath);
 
         EditorSceneManager.MarkSceneDirty(scene);
         if (string.IsNullOrEmpty(scene.path)) EditorSceneManager.SaveScene(scene, ScenePath); else EditorSceneManager.SaveScene(scene);
         Selection.activeGameObject = player;
         Debug.Log("[Setup] 04_BossArena creada.");
+    }
+
+    [MenuItem("Tools/Setup Gameplay Scene 04/Ensure Polish")]
+    public static void EnsurePolish()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        if (!System.IO.File.Exists(ScenePath))
+        {
+            Debug.LogWarning("[Setup04] Scene not found: " + ScenePath);
+            return;
+        }
+
+        Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        EnsureManagers(scene);
+
+        bool hasEventSystem = false;
+        var eventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include);
+        foreach (var es in eventSystems)
+        {
+            if (es != null && es.gameObject.scene == scene)
+            {
+                hasEventSystem = true;
+                break;
+            }
+        }
+
+        if (!hasEventSystem)
+        {
+            var esGO = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            Undo.RegisterCreatedObjectUndo(esGO, "Create EventSystem");
+            EditorUtility.SetDirty(esGO);
+            Debug.Log("[Setup04] Added EventSystem.");
+        }
+
+        GameObject player = null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (root != null && root.name == "Player")
+            {
+                player = root;
+                break;
+            }
+        }
+
+        if (player != null)
+        {
+            var animator = player.GetComponent<Animator>();
+            if (animator != null)
+            {
+                var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/Astronaut/Astronaut.controller");
+                if (controller != null && animator.runtimeAnimatorController != controller)
+                {
+                    animator.runtimeAnimatorController = controller;
+                    EditorUtility.SetDirty(animator);
+                }
+            }
+
+            if (player.GetComponent<PlayerAnimatorBridge>() == null)
+            {
+                Undo.AddComponent<PlayerAnimatorBridge>(player);
+                EditorUtility.SetDirty(player);
+            }
+        }
+
+        BossGolemController bossController = null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (root != null && root.name == "Boss_MechaGolem")
+            {
+                bossController = root.GetComponent<BossGolemController>();
+                break;
+            }
+        }
+
+        if (bossController == null)
+        {
+            var bosses = Object.FindObjectsByType<BossGolemController>(FindObjectsInactive.Include);
+            foreach (var boss in bosses)
+            {
+                if (boss != null && boss.gameObject.scene == scene)
+                {
+                    bossController = boss;
+                    break;
+                }
+            }
+        }
+
+        if (bossController != null)
+        {
+            var bossSo = new SerializedObject(bossController);
+            bool changed = false;
+            bool followChanged = false;
+
+            var bossAnimator = bossController.GetComponent<Animator>();
+            if (bossAnimator != null)
+            {
+                var golemController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/MechaGolem/Golem.controller");
+                if (golemController != null && bossAnimator.runtimeAnimatorController != golemController)
+                {
+                    bossAnimator.runtimeAnimatorController = golemController;
+                    EditorUtility.SetDirty(bossAnimator);
+                    changed = true;
+                    Debug.Log("[Setup04] Boss animator verified");
+                }
+            }
+
+            var laserHitDelayProp = bossSo.FindProperty("laserHitDelay");
+            if (laserHitDelayProp != null && laserHitDelayProp.floatValue < 0.25f)
+            {
+                laserHitDelayProp.floatValue = 0.25f;
+                changed = true;
+                Debug.Log("[Setup04] Boss laserHitDelay tuned");
+            }
+
+            var followPlayerProp = bossSo.FindProperty("followPlayer");
+            if (followPlayerProp != null && !followPlayerProp.boolValue)
+            {
+                followPlayerProp.boolValue = true;
+                followChanged = true;
+            }
+
+            var moveSpeedProp = bossSo.FindProperty("moveSpeed");
+            if (moveSpeedProp != null && !Mathf.Approximately(moveSpeedProp.floatValue, 2.5f))
+            {
+                moveSpeedProp.floatValue = 2.5f;
+                followChanged = true;
+            }
+
+            var minFollowXProp = bossSo.FindProperty("minFollowX");
+            if (minFollowXProp != null && !Mathf.Approximately(minFollowXProp.floatValue, -3f))
+            {
+                minFollowXProp.floatValue = -3f;
+                followChanged = true;
+            }
+
+            var maxFollowXProp = bossSo.FindProperty("maxFollowX");
+            if (maxFollowXProp != null && !Mathf.Approximately(maxFollowXProp.floatValue, 27f))
+            {
+                maxFollowXProp.floatValue = 27f;
+                followChanged = true;
+            }
+
+            if (followChanged)
+            {
+                changed = true;
+                Debug.Log("[Setup04] Boss follow tuned");
+            }
+
+            bool bossCollidersChanged = false;
+            Collider2D[] bossColliders = bossController.GetComponentsInChildren<Collider2D>(true);
+            foreach (Collider2D bossCol in bossColliders)
+            {
+                if (bossCol != null && !bossCol.isTrigger)
+                {
+                    bossCol.isTrigger = true;
+                    EditorUtility.SetDirty(bossCol);
+                    bossCollidersChanged = true;
+                }
+            }
+
+            if (bossCollidersChanged)
+            {
+                changed = true;
+                Debug.Log("[Setup04] Boss colliders set to trigger");
+            }
+
+            if (changed)
+            {
+                bossSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(bossController);
+            }
+        }
+
+        bool screenDimChanged = false;
+        Canvas hudCanvas = null;
+        var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include);
+        foreach (var c in canvases)
+        {
+            if (c != null && c.gameObject.scene == scene && c.name == "HUDCanvas") { hudCanvas = c; break; }
+        }
+
+        CanvasGroup screenDimGroup = null;
+        Image screenDimImage = null;
+        if (hudCanvas != null)
+        {
+            var existing = hudCanvas.transform.Find("ScreenDim");
+            GameObject screenDimGO = existing != null ? existing.gameObject : null;
+            if (screenDimGO == null)
+            {
+                screenDimGO = new GameObject("ScreenDim", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                Undo.RegisterCreatedObjectUndo(screenDimGO, "Create ScreenDim");
+                screenDimGO.transform.SetParent(hudCanvas.transform, false);
+                screenDimImage = screenDimGO.GetComponent<Image>();
+                screenDimImage.color = new Color(0f, 0f, 0f, 1f);
+                screenDimImage.raycastTarget = false;
+                var screenDimRt = screenDimGO.GetComponent<RectTransform>();
+                screenDimRt.anchorMin = Vector2.zero; screenDimRt.anchorMax = Vector2.one; screenDimRt.offsetMin = Vector2.zero; screenDimRt.offsetMax = Vector2.zero;
+                screenDimGroup = screenDimGO.GetComponent<CanvasGroup>();
+                screenDimGroup.alpha = 0f; screenDimGroup.blocksRaycasts = false; screenDimGroup.interactable = false;
+                screenDimGO.transform.SetAsLastSibling();
+                screenDimChanged = true;
+            }
+            else
+            {
+                screenDimGroup = screenDimGO.GetComponent<CanvasGroup>();
+                screenDimImage = screenDimGO.GetComponent<Image>();
+                if (screenDimGroup != null && screenDimGroup.alpha != 0f)
+                {
+                    screenDimGroup.alpha = 0f;
+                    EditorUtility.SetDirty(screenDimGroup);
+                }
+            }
+        }
+
+        var uiManager = FindSceneComponent<UIManager>(scene);
+        if (uiManager != null)
+        {
+            var uiSo = new SerializedObject(uiManager);
+            var dimGroupProp = uiSo.FindProperty("screenDimGroup");
+            var dimImageProp = uiSo.FindProperty("screenDimImage");
+            bool uiChanged = false;
+            if (dimGroupProp != null && dimGroupProp.objectReferenceValue == null && screenDimGroup != null)
+            {
+                dimGroupProp.objectReferenceValue = screenDimGroup;
+                uiChanged = true;
+            }
+            if (dimImageProp != null && dimImageProp.objectReferenceValue == null && screenDimImage != null)
+            {
+                dimImageProp.objectReferenceValue = screenDimImage;
+                uiChanged = true;
+            }
+            if (uiChanged)
+            {
+                uiSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(uiManager);
+                screenDimChanged = true;
+            }
+        }
+
+        if (screenDimChanged)
+            Debug.Log("[Setup04] Screen dim wired");
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("[Setup04] Polish complete. managers/audio ensured, player animator verified");
+    }
+
+    private static void EnsureManagers(Scene scene)
+    {
+        if (FindSceneComponent<AudioManager>(scene) == null)
+        {
+            var go = new GameObject("AudioManager");
+            Undo.RegisterCreatedObjectUndo(go, "Create AudioManager");
+            go.AddComponent<AudioManager>();
+            Debug.Log("[Setup04] Added AudioManager.");
+        }
+
+        if (FindSceneComponent<GameManager>(scene) == null)
+        {
+            var go = new GameObject("GameManager");
+            Undo.RegisterCreatedObjectUndo(go, "Create GameManager");
+            go.AddComponent<GameManager>();
+            Debug.Log("[Setup04] Added GameManager.");
+        }
+
+        var uiManager = FindSceneComponent<UIManager>(scene);
+        var gameManager = FindSceneComponent<GameManager>(scene);
+        if (uiManager != null && gameManager != null && gameManager.uiManager != uiManager)
+        {
+            Undo.RecordObject(gameManager, "Wire UIManager");
+            var so = new SerializedObject(gameManager);
+            var uiProp = so.FindProperty("uiManager");
+            if (uiProp != null)
+            {
+                uiProp.objectReferenceValue = uiManager;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else
+            {
+                gameManager.uiManager = uiManager;
+            }
+
+            EditorUtility.SetDirty(gameManager);
+            Debug.Log("[Setup04] Wired UIManager to GameManager.");
+        }
+    }
+
+    private static T FindSceneComponent<T>(Scene scene) where T : Component
+    {
+        var components = Object.FindObjectsByType<T>(FindObjectsInactive.Include);
+        T fallback = null;
+        foreach (var component in components)
+        {
+            if (component == null) continue;
+            if (fallback == null) fallback = component;
+            if (component.gameObject.scene == scene) return component;
+        }
+
+        return fallback;
     }
 
     private static void EnsureInBuildSettings(string scenePath)
@@ -211,7 +513,7 @@ public static class GameplayScene04Setup
         var rb = player.AddComponent<Rigidbody2D>(); rb.gravityScale = 3f; rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         var col = player.AddComponent<BoxCollider2D>(); col.size = new Vector2(0.72f, 1.7f); col.offset = new Vector2(0f, -0.15f);
         var playerAnimator = player.AddComponent<Animator>();
-        playerAnimator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/Astronaut/AstronautController.controller");
+        playerAnimator.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/Astronaut/Astronaut.controller");
         if (player.GetComponent<PlayerAnimatorBridge>() == null) player.AddComponent<PlayerAnimatorBridge>();
         player.AddComponent<HealthSystem>();
         var pc = player.AddComponent<PlayerController>();
@@ -249,7 +551,7 @@ public static class GameplayScene04Setup
         sr.sprite = idleSprite;
 
         var rb = boss.AddComponent<Rigidbody2D>(); rb.bodyType = RigidbodyType2D.Kinematic; rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-        var col = boss.AddComponent<BoxCollider2D>(); col.size = new Vector2(1f, 1f); col.offset = new Vector2(0f, 0f);
+        var col = boss.AddComponent<BoxCollider2D>(); col.size = new Vector2(1f, 1f); col.offset = new Vector2(0f, 0f); col.isTrigger = true;
         var animator = boss.AddComponent<Animator>();
         var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Animations/MechaGolem/Golem.controller");
         if (ctrl != null) animator.runtimeAnimatorController = ctrl;
@@ -364,6 +666,17 @@ public static class GameplayScene04Setup
         var gameOverPanel = CreateEndPanel(canvasGO.transform, "GameOverPanel", "SISTEMA INACTIVO\nReinicios agotados", font, new Color(0.32f, 0.06f, 0.08f, 0.9f));
         var victoryPanel = CreateEndPanel(canvasGO.transform, "VictoryPanel", "GOLEM NEUTRALIZADO\nSector asegurado", font, new Color(0.03f, 0.22f, 0.2f, 0.9f));
 
+        var screenDimGO = new GameObject("ScreenDim", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        screenDimGO.transform.SetParent(canvasGO.transform, false);
+        var screenDimImage = screenDimGO.GetComponent<Image>();
+        screenDimImage.color = new Color(0f, 0f, 0f, 1f);
+        screenDimImage.raycastTarget = false;
+        var screenDimRt = screenDimGO.GetComponent<RectTransform>();
+        screenDimRt.anchorMin = Vector2.zero; screenDimRt.anchorMax = Vector2.one; screenDimRt.offsetMin = Vector2.zero; screenDimRt.offsetMax = Vector2.zero;
+        var screenDimGroup = screenDimGO.GetComponent<CanvasGroup>();
+        screenDimGroup.alpha = 0f; screenDimGroup.blocksRaycasts = false; screenDimGroup.interactable = false;
+        screenDimGO.transform.SetAsLastSibling();
+
         var ui = canvasGO.AddComponent<UIManager>(); var uiSo = new SerializedObject(ui);
         uiSo.FindProperty("healthBarImage").objectReferenceValue = fillImg; uiSo.FindProperty("healthBarFill").objectReferenceValue = fillImg;
         uiSo.FindProperty("healthText").objectReferenceValue = hp; uiSo.FindProperty("scoreText").objectReferenceValue = score; uiSo.FindProperty("rebootsText").objectReferenceValue = reboots; uiSo.FindProperty("weaponText").objectReferenceValue = weapon; uiSo.FindProperty("tutorialText").objectReferenceValue = tut;
@@ -371,6 +684,8 @@ public static class GameplayScene04Setup
         uiSo.FindProperty("bossHealthPanel").objectReferenceValue = bossPanel; uiSo.FindProperty("bossHealthFill").objectReferenceValue = bossFill; uiSo.FindProperty("bossHealthText").objectReferenceValue = bossText;
         uiSo.FindProperty("gameOverPanel").objectReferenceValue = gameOverPanel;
         uiSo.FindProperty("victoryPanel").objectReferenceValue = victoryPanel;
+        uiSo.FindProperty("screenDimGroup").objectReferenceValue = screenDimGroup;
+        uiSo.FindProperty("screenDimImage").objectReferenceValue = screenDimImage;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 

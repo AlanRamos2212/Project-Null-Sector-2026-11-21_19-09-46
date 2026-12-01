@@ -27,6 +27,7 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip victorySfx;
     [SerializeField] private AudioClip bossRoarSfx;
     private AudioClip bossWarningSfx;
+    private AudioClip bossLaserSfx;
 
     private int sfxIndex;
 
@@ -42,6 +43,7 @@ public class AudioManager : MonoBehaviour
         EnsureSources();
         TryAutoLoadClips();
         bossWarningSfx = CreateBossWarningClip();
+        bossLaserSfx = CreateBossLaserClip();
     }
 
     private void EnsureSources()
@@ -88,6 +90,7 @@ public class AudioManager : MonoBehaviour
         if (gameOverSfx == null) gameOverSfx = Resources.Load<AudioClip>("Audio/SFX/game_over");
         if (victorySfx == null) victorySfx = Resources.Load<AudioClip>("Audio/SFX/victory");
         if (bossRoarSfx == null) bossRoarSfx = Resources.Load<AudioClip>("Audio/SFX/boss_roar");
+        if (bossLaserSfx == null) bossLaserSfx = Resources.Load<AudioClip>("Audio/SFX/boss_laser");
     }
 
     public void PlayMusic(AudioClip clip, float volume = 0.5f)
@@ -124,6 +127,7 @@ public class AudioManager : MonoBehaviour
     public void PlayVictory() => PlaySFX(victorySfx, 0.9f);
     public void PlayBossRoar() => PlaySFX(bossRoarSfx, 0.9f);
     public void PlayBossWarning() => PlaySFX(bossWarningSfx, 0.72f);
+    public void PlayBossLaser() => PlaySFX(bossLaserSfx, 0.82f);
 
     private static AudioClip CreateBossWarningClip()
     {
@@ -160,9 +164,34 @@ public class AudioManager : MonoBehaviour
         return clip;
     }
 
+    private static AudioClip CreateBossLaserClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.35f;
+        int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+        var samples = new float[sampleCount];
+        float phase = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float t = (float)i / sampleRate;
+            float progress = t / duration;
+            float envelope = Mathf.Sin(progress * Mathf.PI) * Mathf.Pow(1f - progress, 0.35f);
+            float frequency = Mathf.Lerp(2200f, 180f, progress * progress);
+            phase += 2f * Mathf.PI * frequency / sampleRate;
+            samples[i] = envelope * 0.7f * (Mathf.Sin(phase) + 0.25f * Mathf.Sin(phase * 2f) + 0.08f * Mathf.Sin(phase * 3f));
+        }
+
+        var clip = AudioClip.Create("BossLaser_Procedural", sampleCount, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
     private void OnDestroy()
     {
         if (bossWarningSfx != null)
             Destroy(bossWarningSfx);
+        if (bossLaserSfx != null)
+            Destroy(bossLaserSfx);
     }
 }

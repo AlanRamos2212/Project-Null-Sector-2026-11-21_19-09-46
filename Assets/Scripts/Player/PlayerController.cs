@@ -246,7 +246,7 @@ public class PlayerController : MonoBehaviour
         wasGrounded = isGrounded;
 
         // Actualizar animador con parámetros básicos
-        if (animator != null)
+        if (animator != null && animator.runtimeAnimatorController != null)
         {
             animator.SetBool("IsGrounded", isGrounded);
             animator.SetFloat("MoveX", moveInput.x);
@@ -373,7 +373,8 @@ public class PlayerController : MonoBehaviour
         }
 
         // Notificar al Animator para la animación de ataque
-        animator?.SetTrigger("PerformMelee");
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.SetTrigger("PerformMelee");
     }
 
     public void EquipWeapon(string weaponName)
@@ -491,7 +492,8 @@ public class PlayerController : MonoBehaviour
         AudioManager.Instance?.PlayShoot();
         if (recoilRoutine != null) StopCoroutine(recoilRoutine);
         recoilRoutine = StartCoroutine(WeaponRecoilRoutine());
-        animator?.SetTrigger("Shoot");
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.SetTrigger("Shoot");
     }
 
     private GameObject GetBulletPrefab()

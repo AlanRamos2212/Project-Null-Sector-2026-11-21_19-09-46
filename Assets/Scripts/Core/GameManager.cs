@@ -202,6 +202,8 @@ public class GameManager : MonoBehaviour
 
         if (scene.name.Contains("StoryIntro") || scene.name.Contains("Menu")) AudioManager.Instance.PlayMenuMusic();
         else if (scene.name.Contains("Subniveles") || scene.name.Contains("03") || scene.name.Contains("02")) AudioManager.Instance.PlayLevelMusic();
+        else if (scene.name.Contains("04") || scene.name.Contains("BossArena")) AudioManager.Instance.PlayBossMusic();
+        else if (scene.name.Contains("05") || scene.name.Contains("NuevaZona")) AudioManager.Instance.PlayLevelMusic();
     }
 
     /// <summary>
@@ -443,5 +445,26 @@ public class GameManager : MonoBehaviour
 
         SaveData data = new SaveData(hp, reboots, score, pos, 0, new List<int>(collectedKeys));
         saveSystem.Save(data);
+    }
+
+    public void LoadScene(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return;
+        Time.timeScale = 1f;
+        AudioManager.Instance?.StopMusic();
+        SceneManager.LoadScene(sceneName);
+    }
+
+    public void LoadSceneDelayed(string sceneName, float delay)
+    {
+        StartCoroutine(LoadSceneDelayedRoutine(sceneName, delay));
+    }
+
+    private IEnumerator LoadSceneDelayedRoutine(string sceneName, float delay)
+    {
+        if (delay > 0f)
+            yield return new WaitForSecondsRealtime(delay);
+
+        LoadScene(sceneName);
     }
 }
