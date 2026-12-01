@@ -6,6 +6,8 @@ public class ScenePortal : MonoBehaviour
     [SerializeField] private string sceneToLoad = "";
     [SerializeField, Min(0f)] private float delay = 0.5f;
     [SerializeField, TextArea] private string message = "";
+    [SerializeField] private bool useArrivalPosition;
+    [SerializeField] private Vector2 arrivalPosition;
 
     private bool triggered;
 
@@ -46,6 +48,9 @@ public class ScenePortal : MonoBehaviour
             return;
         }
 
-        if (!gm.LoadRoom(sceneToLoad)) triggered = false;
+        bool loaded = useArrivalPosition
+            ? gm.LoadRoom(sceneToLoad, arrivalPosition)
+            : gm.LoadRoom(sceneToLoad);
+        if (!loaded) triggered = false;
     }
 }

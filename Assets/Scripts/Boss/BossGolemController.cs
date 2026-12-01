@@ -33,20 +33,20 @@ public sealed class BossGolemController : MonoBehaviour
 
     [Header("State timing")]
     [SerializeField, Min(0f)] private float appearFallbackDuration = 1.5f;
-    [SerializeField, Min(0f)] private float idleDuration = 2f;
-    [SerializeField, Min(0f)] private float telegraphDuration = 0.8f;
-    [SerializeField, Min(0f)] private float recoverDuration = 1.2f;
+    [SerializeField, Min(0f)] private float idleDuration = 2.4f;
+    [SerializeField, Min(0f)] private float telegraphDuration = 1.0f;
+    [SerializeField, Min(0f)] private float recoverDuration = 1.8f;
 
     [Header("Combat")]
     [SerializeField, Min(0f)] private float meleeRange = 5f;
     [SerializeField, Min(0f)] private float meleeReachBeyondBody = 3.7f;
-    [SerializeField, Min(0f)] private float meleeDamage = 24f;
+    [SerializeField, Min(0f)] private float meleeDamage = 20f;
     [SerializeField, Min(0f)] private float meleeHitTime = 0.28f;
-    [SerializeField, Min(0f)] private float meleeAttackDuration = 0.58f;
-    [SerializeField, Min(0f)] private float laserDamage = 18f;
-    [SerializeField, Min(0f)] private float laserCastDuration = 0.8f;
+    [SerializeField, Min(0f)] private float meleeAttackDuration = 0.72f;
+    [SerializeField, Min(0f)] private float laserDamage = 14f;
+    [SerializeField, Min(0f)] private float laserCastDuration = 1.0f;
     [SerializeField, Min(0f)] private float laserHitDelay = 0.25f;
-    [SerializeField, Min(0f)] private float laserBeamDuration = 0.9f;
+    [SerializeField, Min(0f)] private float laserBeamDuration = 1.1f;
     [SerializeField, Min(1f)] private float laserRange = 25f;
     [SerializeField, Min(0.1f)] private float laserThickness = 0.75f;
     [Header("Barrido de brazo (saltable)")]
@@ -56,11 +56,11 @@ public sealed class BossGolemController : MonoBehaviour
     [Tooltip("Altura máxima sobre el suelo a la que golpea el barrido; saltar por encima lo esquiva.")]
     [SerializeField, Min(0.2f)] private float sweepHeight = 1.4f;
     [SerializeField, Range(0.1f, 0.9f)] private float phaseTwoHealthThreshold = 0.5f;
-    [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.75f;
+    [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.82f;
 
     [Header("Escalado")]
-    [SerializeField] private float maxAggressionTime = 75f;
-    [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.72f;
+    [SerializeField] private float maxAggressionTime = 150f;
+    [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.82f;
 
     [Header("Colapso/Victoria")]
     [SerializeField, Min(0f)] private float collapseDelay = 0.8f;
@@ -83,6 +83,10 @@ public sealed class BossGolemController : MonoBehaviour
 
     [Header("Rewards")]
     [SerializeField, Min(0)] private int scoreReward = 1000;
+
+    [Header("FX Explosion")]
+    [SerializeField] private Sprite[] explosionFrames;
+    [SerializeField, Min(0.01f)] private float explosionFps = 18f;
 
     public event Action<float> OnBossHealthChanged;
     public event Action OnBossDefeated;
@@ -400,6 +404,7 @@ public sealed class BossGolemController : MonoBehaviour
         cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
         float damageScale = (phaseTwo ? 1.2f : 1f) * Mathf.Lerp(1f, 1.15f, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
         DamagePlayer(meleeDamage * damageScale);
+        SpawnSpriteExplosion(playerTarget != null ? playerTarget.position : transform.position, 1.2f);
     }
 
     private void UpdateGroundSweep()
@@ -487,6 +492,7 @@ public sealed class BossGolemController : MonoBehaviour
             cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
             float damageScale = (phaseTwo ? 1.2f : 1f) * Mathf.Lerp(1f, 1.15f, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
             DamagePlayer(laserDamage * damageScale);
+            SpawnSpriteExplosion(playerTarget != null ? playerTarget.position : transform.position, 1.4f);
         }
     }
 
@@ -620,6 +626,23 @@ public sealed class BossGolemController : MonoBehaviour
         }
         particles.Play();
         UnityEngine.Object.Destroy(muzzle, 0.5f);
+    }
+
+    private void SpawnSpriteExplosion(Vector3 position, float scale = 1f)
+    {
+        if (explosionFrames == null || explosionFrames.Length == 0)
+            return;
+
+        var fx = new GameObject("BossExplosionFX");
+        fx.transform.position = position;
+        fx.transform.localScale = Vector3.one * scale;
+
+        var sr = fx.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 40;
+        sr.sprite = explosionFrames[0];
+
+        var animatorFx = fx.AddComponent<SimpleSpriteFx>();
+        animatorFx.Init(explosionFrames, explosionFps);
     }
 
     private float GetTimeAggressionMultiplier()
@@ -777,6 +800,7 @@ public sealed class BossGolemController : MonoBehaviour
             if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 0.82f, 0.74f, 1f);
             CreatePhaseTwoEmbers();
             SpawnImpact(transform.position, new Color(1f, 0.35f, 0.08f, 1f), 1.8f);
+            SpawnSpriteExplosion(transform.position + Vector3.up * 0.8f, 2.2f);
             cameraFollow?.SetAlarmPhaseTwo(true);
             AudioManager.Instance?.PlayBossRoar();
             cameraFollow?.Shake(phaseShakeDuration, phaseShakeIntensity);
@@ -825,6 +849,10 @@ public sealed class BossGolemController : MonoBehaviour
             return;
 
         defeated = true;
+        if (GameManager.Instance != null)
+            GameManager.Instance.RegisterBossDefeated();
+        else
+            Debug.LogError("[BossGolemController] GameManager is missing; boss completion will not persist.", this);
         CurrentState = BossState.Dead;
         stateTimer = 0f;
 
@@ -857,6 +885,8 @@ public sealed class BossGolemController : MonoBehaviour
         AudioManager.Instance?.PlayEnemyDeath();
         SpawnImpact(transform.position, new Color(1f, 0.52f, 0.12f, 1f), 2.2f);
         SpawnImpact(transform.position + Vector3.up * 0.5f, new Color(1f, 0.6f, 0.1f, 1f), 1.4f);
+        SpawnSpriteExplosion(transform.position, 4f);
+        SpawnSpriteExplosion(transform.position + Vector3.up * 0.5f, 2.5f);
         cameraFollow?.Shake(victoryShakeDuration, victoryShakeIntensity);
         if (playerController == null) CachePlayerComponents();
         playerController?.EnableInput(false);
@@ -880,6 +910,9 @@ public sealed class BossGolemController : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(collapseDelay);
 
+        if (gameManager != null)
+            gameManager.TransitionToState(GameState.Cutscene);
+
         CollapseArenaFloor();
         if (cameraFollow != null)
             cameraFollow.SetBounds(new Vector2(-999f, -999f), new Vector2(999f, 999f));
@@ -898,7 +931,41 @@ public sealed class BossGolemController : MonoBehaviour
         uiManager?.DimScreen(1f, 0.6f);
         yield return new WaitForSecondsRealtime(0.7f);
 
+        if (GameManager.Instance == null)
+            Debug.LogError("[BossGolemController] GameManager is missing; cannot enter the Victory state.", this);
         GameManager.Instance?.RequestVictory();
+    }
+
+    public void RestoreDefeatedForRun()
+    {
+        defeated = true;
+        CurrentState = BossState.Dead;
+        Collider2D[] colliders = bossColliders != null ? bossColliders : GetComponentsInChildren<Collider2D>(true);
+        foreach (Collider2D bossCollider in colliders)
+        {
+            if (bossCollider != null)
+                bossCollider.enabled = false;
+        }
+
+        if (exitGate == null)
+        {
+            BossGate[] gates = FindObjectsByType<BossGate>(FindObjectsInactive.Include);
+            foreach (BossGate gate in gates)
+            {
+                if (gate != null && gate.gameObject.scene == gameObject.scene &&
+                    gate.gameObject.name == "BossExitGate")
+                {
+                    exitGate = gate;
+                    break;
+                }
+            }
+        }
+        if (exitGate != null)
+            exitGate.Open();
+        else
+            Debug.LogError("[BossGolemController] Boss was previously defeated, but its exit gate is missing.", this);
+
+        gameObject.SetActive(false);
     }
 
     private void CollapseArenaFloor()

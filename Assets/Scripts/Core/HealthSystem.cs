@@ -107,6 +107,7 @@ public class HealthSystem : MonoBehaviour
     public void SetHealth(float percentage)
     {
         currentHealth = Mathf.Clamp01(percentage) * maxHealth;
+        IsDead = currentHealth <= 0f;
         OnHealthChanged?.Invoke(currentHealth / maxHealth);
 
         // Ajustar estado crítico si necesario (sin forzar crítico si la entidad muere).
@@ -127,7 +128,7 @@ public class HealthSystem : MonoBehaviour
     /// <param name "amount">Cantidad de HP a recuperar.</param>
     public void Heal(float amount)
     {
-        if (currentHealth >= maxHealth) return;
+        if (amount <= 0f || currentHealth <= 0f || currentHealth >= maxHealth) return;
 
         currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
         OnHealthChanged?.Invoke(currentHealth / maxHealth);

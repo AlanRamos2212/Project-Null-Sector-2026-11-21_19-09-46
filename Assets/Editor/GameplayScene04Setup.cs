@@ -271,6 +271,111 @@ public static class GameplayScene04Setup
                 Debug.Log("[Setup04] Boss colliders set to trigger");
             }
 
+            var explosionFramesProp = bossSo.FindProperty("explosionFrames");
+            if (explosionFramesProp != null && explosionFramesProp.arraySize == 0)
+            {
+                explosionFramesProp.arraySize = 12;
+                for (int i = 0; i < 12; i++)
+                {
+                    string framePath = $"Assets/Robot Shooting Game/Explosion/explosion{i + 1}.png";
+                    explosionFramesProp.GetArrayElementAtIndex(i).objectReferenceValue = LoadSprite(framePath);
+                }
+                changed = true;
+                Debug.Log("[Setup04] Boss explosion frames assigned");
+            }
+
+            var idleDurationProp = bossSo.FindProperty("idleDuration");
+            if (idleDurationProp != null && !Mathf.Approximately(idleDurationProp.floatValue, 2.4f))
+            {
+                idleDurationProp.floatValue = 2.4f;
+                changed = true;
+            }
+
+            var telegraphDurationProp = bossSo.FindProperty("telegraphDuration");
+            if (telegraphDurationProp != null && !Mathf.Approximately(telegraphDurationProp.floatValue, 1.0f))
+            {
+                telegraphDurationProp.floatValue = 1.0f;
+                changed = true;
+            }
+
+            var recoverDurationProp = bossSo.FindProperty("recoverDuration");
+            if (recoverDurationProp != null && !Mathf.Approximately(recoverDurationProp.floatValue, 1.8f))
+            {
+                recoverDurationProp.floatValue = 1.8f;
+                changed = true;
+            }
+
+            var meleeAttackDurationProp = bossSo.FindProperty("meleeAttackDuration");
+            if (meleeAttackDurationProp != null && !Mathf.Approximately(meleeAttackDurationProp.floatValue, 0.72f))
+            {
+                meleeAttackDurationProp.floatValue = 0.72f;
+                changed = true;
+            }
+
+            var laserCastDurationProp = bossSo.FindProperty("laserCastDuration");
+            if (laserCastDurationProp != null && !Mathf.Approximately(laserCastDurationProp.floatValue, 1.0f))
+            {
+                laserCastDurationProp.floatValue = 1.0f;
+                changed = true;
+            }
+
+            var laserBeamDurationProp = bossSo.FindProperty("laserBeamDuration");
+            if (laserBeamDurationProp != null && !Mathf.Approximately(laserBeamDurationProp.floatValue, 1.1f))
+            {
+                laserBeamDurationProp.floatValue = 1.1f;
+                changed = true;
+            }
+
+            var phaseTwoTimingMultiplierProp = bossSo.FindProperty("phaseTwoTimingMultiplier");
+            if (phaseTwoTimingMultiplierProp != null && !Mathf.Approximately(phaseTwoTimingMultiplierProp.floatValue, 0.82f))
+            {
+                phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+                changed = true;
+            }
+
+            var maxAggressionTimeProp = bossSo.FindProperty("maxAggressionTime");
+            if (maxAggressionTimeProp != null && !Mathf.Approximately(maxAggressionTimeProp.floatValue, 150f))
+            {
+                maxAggressionTimeProp.floatValue = 150f;
+                changed = true;
+            }
+
+            var maxTimeAggressionMultiplierProp = bossSo.FindProperty("maxTimeAggressionMultiplier");
+            if (maxTimeAggressionMultiplierProp != null && !Mathf.Approximately(maxTimeAggressionMultiplierProp.floatValue, 0.82f))
+            {
+                maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+                changed = true;
+            }
+
+            var meleeDamageProp = bossSo.FindProperty("meleeDamage");
+            if (meleeDamageProp != null && !Mathf.Approximately(meleeDamageProp.floatValue, 20f))
+            {
+                meleeDamageProp.floatValue = 20f;
+                changed = true;
+            }
+
+            var laserDamageProp = bossSo.FindProperty("laserDamage");
+            if (laserDamageProp != null && !Mathf.Approximately(laserDamageProp.floatValue, 14f))
+            {
+                laserDamageProp.floatValue = 14f;
+                changed = true;
+            }
+
+            var bossHealthSystem = bossController.GetComponent<HealthSystem>();
+            if (bossHealthSystem != null)
+            {
+                var bossHealthSo = new SerializedObject(bossHealthSystem);
+                var maxHealthProp = bossHealthSo.FindProperty("maxHealth");
+                if (maxHealthProp != null && !Mathf.Approximately(maxHealthProp.floatValue, 900f))
+                {
+                    maxHealthProp.floatValue = 900f;
+                    bossHealthSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(bossHealthSystem);
+                    changed = true;
+                    Debug.Log("[Setup04] Boss maxHealth tuned to 900");
+                }
+            }
+
             if (changed)
             {
                 bossSo.ApplyModifiedPropertiesWithoutUndo();
@@ -344,8 +449,89 @@ public static class GameplayScene04Setup
             }
         }
 
+        bool damageVignetteChanged = false;
+        GameObject damageVignetteGO = null;
+        CanvasGroup damageVignetteGroupRef = null;
+        if (hudCanvas != null)
+        {
+            var dvExisting = hudCanvas.transform.Find("DamageVignette");
+            if (dvExisting == null)
+            {
+                damageVignetteGO = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                Undo.RegisterCreatedObjectUndo(damageVignetteGO, "Create DamageVignette");
+                damageVignetteGO.transform.SetParent(hudCanvas.transform, false);
+                var dvImg = damageVignetteGO.GetComponent<Image>();
+                dvImg.color = new Color(0.8f, 0.05f, 0.05f, 1f);
+                dvImg.raycastTarget = false;
+                var dvRt = damageVignetteGO.GetComponent<RectTransform>();
+                dvRt.anchorMin = Vector2.zero; dvRt.anchorMax = Vector2.one; dvRt.offsetMin = Vector2.zero; dvRt.offsetMax = Vector2.zero;
+                var dvCg = damageVignetteGO.GetComponent<CanvasGroup>();
+                dvCg.alpha = 0f; dvCg.blocksRaycasts = false; dvCg.interactable = false;
+                damageVignetteGroupRef = dvCg;
+                // Place before ScreenDim if exists
+                var sd = hudCanvas.transform.Find("ScreenDim");
+                if (sd != null) damageVignetteGO.transform.SetSiblingIndex(sd.GetSiblingIndex());
+                else damageVignetteGO.transform.SetAsLastSibling();
+                damageVignetteChanged = true;
+            }
+            else
+            {
+                damageVignetteGO = dvExisting.gameObject;
+                damageVignetteGroupRef = damageVignetteGO.GetComponent<CanvasGroup>();
+            }
+        }
+
+        GameObject reticleGO = null;
+        if (hudCanvas != null)
+        {
+            var rExisting = hudCanvas.transform.Find("Reticle");
+            if (rExisting == null)
+            {
+                reticleGO = new GameObject("Reticle", typeof(RectTransform), typeof(Image));
+                Undo.RegisterCreatedObjectUndo(reticleGO, "Create Reticle");
+                reticleGO.transform.SetParent(hudCanvas.transform, false);
+                var rImg = reticleGO.GetComponent<Image>();
+                rImg.color = new Color(0.9f, 1f, 0.95f, 0.85f);
+                rImg.raycastTarget = false;
+                var rRt = reticleGO.GetComponent<RectTransform>();
+                rRt.anchorMin = new Vector2(0.5f, 0.5f); rRt.anchorMax = new Vector2(0.5f, 0.5f);
+                rRt.pivot = new Vector2(0.5f, 0.5f); rRt.anchoredPosition = Vector2.zero; rRt.sizeDelta = new Vector2(24f, 24f);
+                damageVignetteChanged = true;
+            }
+            else
+            {
+                reticleGO = rExisting.gameObject;
+            }
+        }
+
+        if (uiManager != null)
+        {
+            var uiSo2 = new SerializedObject(uiManager);
+            var dvGroupProp = uiSo2.FindProperty("damageVignetteGroup");
+            var reticleProp = uiSo2.FindProperty("reticle");
+            bool uiChanged2 = false;
+            if (dvGroupProp != null && dvGroupProp.objectReferenceValue == null && damageVignetteGroupRef != null)
+            {
+                dvGroupProp.objectReferenceValue = damageVignetteGroupRef;
+                uiChanged2 = true;
+            }
+            if (reticleProp != null && reticleProp.objectReferenceValue == null && reticleGO != null)
+            {
+                reticleProp.objectReferenceValue = reticleGO;
+                uiChanged2 = true;
+            }
+            if (uiChanged2)
+            {
+                uiSo2.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(uiManager);
+                damageVignetteChanged = true;
+            }
+        }
+
         if (screenDimChanged)
             Debug.Log("[Setup04] Screen dim wired");
+        if (damageVignetteChanged)
+            Debug.Log("[Setup04] Damage vignette/reticle wired");
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -502,13 +688,42 @@ public static class GameplayScene04Setup
 
     private static void CreateKeyFragment(int id, string location, Vector3 position)
     {
+        GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/KeyFragment.prefab");
+        if (keyPrefab != null)
+        {
+            GameObject instance = PrefabUtility.InstantiatePrefab(
+                keyPrefab, SceneManager.GetActiveScene()) as GameObject;
+            if (instance == null)
+            {
+                Debug.LogError($"Could not instantiate KeyFragment prefab for fragment {id}.");
+                return;
+            }
+
+            Undo.RegisterCreatedObjectUndo(instance, "Create Key Fragment");
+            instance.name = $"KeyFragment_{id}_{location}";
+            instance.transform.position = position;
+            SpriteRenderer keyRenderer = instance.GetComponent<SpriteRenderer>();
+            if (keyRenderer != null)
+                keyRenderer.color = new Color(1f, 0.05f, 0.72f, 1f);
+            KeyFragment key = instance.GetComponent<KeyFragment>();
+            if (key == null)
+            {
+                Debug.LogError("KeyFragment prefab is missing KeyFragment.");
+                return;
+            }
+            var keyData = new SerializedObject(key);
+            keyData.FindProperty("id").intValue = id;
+            keyData.ApplyModifiedPropertiesWithoutUndo();
+            return;
+        }
+
         var go = new GameObject($"KeyFragment_{id}_{location}");
         Undo.RegisterCreatedObjectUndo(go, "Create Key Fragment");
         go.transform.position = position;
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = LoadSprite("Assets/SpaceRunner/Other sprites/Diamond.png");
+        sr.sprite = LoadSprite("Assets/SpaceRunner/Effects/Other sprites/Diamond.png");
         if (sr.sprite == null) sr.sprite = WhiteSprite();
-        sr.color = new Color(0.2f, 0.9f, 1f, 1f);
+        sr.color = new Color(1f, 0.05f, 0.72f, 1f);
         sr.sortingOrder = 7;
         var col = go.AddComponent<BoxCollider2D>();
         col.isTrigger = true;
@@ -595,7 +810,7 @@ public static class GameplayScene04Setup
 
         var hs = boss.AddComponent<HealthSystem>();
         var hsSo = new SerializedObject(hs);
-        hsSo.FindProperty("maxHealth").floatValue = 300f;
+        hsSo.FindProperty("maxHealth").floatValue = 900f;
         hsSo.ApplyModifiedPropertiesWithoutUndo();
 
         var bc = boss.AddComponent<BossGolemController>();
@@ -605,6 +820,38 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("playerTarget").objectReferenceValue = player;
         bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
+        var idleDurationProp = bcSo.FindProperty("idleDuration");
+        if (idleDurationProp != null) idleDurationProp.floatValue = 2.4f;
+        var telegraphDurationProp = bcSo.FindProperty("telegraphDuration");
+        if (telegraphDurationProp != null) telegraphDurationProp.floatValue = 1.0f;
+        var recoverDurationProp = bcSo.FindProperty("recoverDuration");
+        if (recoverDurationProp != null) recoverDurationProp.floatValue = 1.8f;
+        var meleeAttackDurationProp = bcSo.FindProperty("meleeAttackDuration");
+        if (meleeAttackDurationProp != null) meleeAttackDurationProp.floatValue = 0.72f;
+        var laserCastDurationProp = bcSo.FindProperty("laserCastDuration");
+        if (laserCastDurationProp != null) laserCastDurationProp.floatValue = 1.0f;
+        var laserBeamDurationProp = bcSo.FindProperty("laserBeamDuration");
+        if (laserBeamDurationProp != null) laserBeamDurationProp.floatValue = 1.1f;
+        var phaseTwoTimingMultiplierProp = bcSo.FindProperty("phaseTwoTimingMultiplier");
+        if (phaseTwoTimingMultiplierProp != null) phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+        var maxAggressionTimeProp = bcSo.FindProperty("maxAggressionTime");
+        if (maxAggressionTimeProp != null) maxAggressionTimeProp.floatValue = 150f;
+        var maxTimeAggressionMultiplierProp = bcSo.FindProperty("maxTimeAggressionMultiplier");
+        if (maxTimeAggressionMultiplierProp != null) maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+        var meleeDamageProp = bcSo.FindProperty("meleeDamage");
+        if (meleeDamageProp != null) meleeDamageProp.floatValue = 20f;
+        var laserDamageProp = bcSo.FindProperty("laserDamage");
+        if (laserDamageProp != null) laserDamageProp.floatValue = 14f;
+        var explosionFramesProp = bcSo.FindProperty("explosionFrames");
+        if (explosionFramesProp != null)
+        {
+            explosionFramesProp.arraySize = 12;
+            for (int i = 0; i < 12; i++)
+            {
+                string framePath = $"Assets/Robot Shooting Game/Explosion/explosion{i + 1}.png";
+                explosionFramesProp.GetArrayElementAtIndex(i).objectReferenceValue = LoadSprite(framePath);
+            }
+        }
         bcSo.ApplyModifiedPropertiesWithoutUndo();
 
         boss.SetActive(false); // activated by trigger
@@ -813,6 +1060,25 @@ public static class GameplayScene04Setup
         var gameOverPanel = CreateEndPanel(canvasGO.transform, "GameOverPanel", "SISTEMA INACTIVO\nReinicios agotados", font, new Color(0.32f, 0.06f, 0.08f, 0.9f));
         var victoryPanel = CreateEndPanel(canvasGO.transform, "VictoryPanel", "GOLEM NEUTRALIZADO\nSector asegurado", font, new Color(0.03f, 0.22f, 0.2f, 0.9f));
 
+        var damageVignetteGO = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        damageVignetteGO.transform.SetParent(canvasGO.transform, false);
+        var damageVignetteImage = damageVignetteGO.GetComponent<Image>();
+        damageVignetteImage.color = new Color(0.8f, 0.05f, 0.05f, 1f);
+        damageVignetteImage.raycastTarget = false;
+        var damageVignetteRt = damageVignetteGO.GetComponent<RectTransform>();
+        damageVignetteRt.anchorMin = Vector2.zero; damageVignetteRt.anchorMax = Vector2.one; damageVignetteRt.offsetMin = Vector2.zero; damageVignetteRt.offsetMax = Vector2.zero;
+        var damageVignetteGroup = damageVignetteGO.GetComponent<CanvasGroup>();
+        damageVignetteGroup.alpha = 0f; damageVignetteGroup.blocksRaycasts = false; damageVignetteGroup.interactable = false;
+
+        var reticleGO = new GameObject("Reticle", typeof(RectTransform), typeof(Image));
+        reticleGO.transform.SetParent(canvasGO.transform, false);
+        var reticleImage = reticleGO.GetComponent<Image>();
+        reticleImage.color = new Color(0.9f, 1f, 0.95f, 0.85f);
+        reticleImage.raycastTarget = false;
+        var reticleRt = reticleGO.GetComponent<RectTransform>();
+        reticleRt.anchorMin = new Vector2(0.5f, 0.5f); reticleRt.anchorMax = new Vector2(0.5f, 0.5f);
+        reticleRt.pivot = new Vector2(0.5f, 0.5f); reticleRt.anchoredPosition = Vector2.zero; reticleRt.sizeDelta = new Vector2(24f, 24f);
+
         var screenDimGO = new GameObject("ScreenDim", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
         screenDimGO.transform.SetParent(canvasGO.transform, false);
         var screenDimImage = screenDimGO.GetComponent<Image>();
@@ -833,6 +1099,8 @@ public static class GameplayScene04Setup
         uiSo.FindProperty("victoryPanel").objectReferenceValue = victoryPanel;
         uiSo.FindProperty("screenDimGroup").objectReferenceValue = screenDimGroup;
         uiSo.FindProperty("screenDimImage").objectReferenceValue = screenDimImage;
+        uiSo.FindProperty("damageVignetteGroup").objectReferenceValue = damageVignetteGroup;
+        uiSo.FindProperty("reticle").objectReferenceValue = reticleGO;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 

@@ -11,6 +11,11 @@ public class GoalZone : MonoBehaviour
     [SerializeField] private float delay = 1.5f;
     [SerializeField] private string message = "Zona completada. Volviendo al menú...";
     [SerializeField] private bool triggerVictory = true;
+    [SerializeField] private bool requiresSecretKey = false;
+    [SerializeField] private bool requiresBossKey = false;
+    [SerializeField] private string lockedMessage = "Acceso bloqueado. Necesitas la llave.";
+    [SerializeField] private bool useArrivalPosition;
+    [SerializeField] private Vector2 arrivalPosition;
 
     private bool triggered;
 
@@ -23,12 +28,26 @@ public class GoalZone : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (triggered || !other.CompareTag("Player")) return;
-        triggered = true;
-        Debug.Log($"[GoalZone] {message}");
-        var ui = FindAnyObjectByType<UIManager>();
-        ui?.ShowTutorialMessage(message, delay);
 
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        var ui = FindAnyObjectByType<UIManager>();
+
+        if (requiresSecretKey && (gm == null || !gm.HasSecretKey))
+        {
+            ui?.ShowTutorialMessage(lockedMessage, 2f);
+            return;
+        }
+
+        if (requiresBossKey && (gm == null || !gm.HasBossKey))
+        {
+            ui?.ShowTutorialMessage(lockedMessage, 2f);
+            return;
+        }
+
+        triggered = true;
+        Debug.Log($"[GoalZone] {message}");
+        ui?.ShowTutorialMessage(message, delay);
+
         if (triggerVictory)
         {
             if (gm == null)
@@ -50,7 +69,10 @@ public class GoalZone : MonoBehaviour
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm != null)
         {
-            if (!gm.LoadRoom(sceneToLoad)) triggered = false;
+            bool loaded = useArrivalPosition
+                ? gm.LoadRoom(sceneToLoad, arrivalPosition)
+                : gm.LoadRoom(sceneToLoad);
+            if (!loaded) triggered = false;
             return;
         }
 

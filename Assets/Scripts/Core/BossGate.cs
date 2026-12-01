@@ -2,20 +2,18 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// BossGate: puerta que bloquea el paso hasta cumplir su condición de apertura.
-/// - requiresAllKeys = true: se abre cuando GameManager.HasAllKeys pasa a true.
-/// - requiresAllKeys = false: permanece cerrada hasta que otro sistema llame a Open()
-///   (p. ej. la puerta de salida iluminada que abre el jefe al ser derrotado).
+/// Puerta de progresión que puede exigir fragmentos, la llave del jefe o abrirse por evento.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class BossGate : MonoBehaviour
 {
-    [Header("Bloqueo")]
-    [Tooltip("Si es true, la puerta se abre al reunir todos los fragmentos clave. Si es false, solo se abre llamando a Open().")]
+    [Header("Requisitos")]
     [SerializeField] private bool requiresAllKeys = true;
+    [SerializeField] private bool requiresBossKey;
     [SerializeField] private Collider2D blockingCollider;
-    [Tooltip("Visual que se desliza al abrir. Si está vacío, usa este transform.")]
     [SerializeField] private Transform gateVisual;
+    [SerializeField] private GameObject doorVisual;
+    [SerializeField] private bool disableWholeObjectOnOpen;
 
     [Header("Luces de estado")]
     [SerializeField] private SpriteRenderer[] lockLights;
@@ -23,7 +21,7 @@ public class BossGate : MonoBehaviour
     [SerializeField] private Color openLightColor = new Color(0.35f, 1f, 0.55f, 1f);
 
     [Header("Feedback")]
-    [SerializeField] private string lockedMessage = "SALIDA SELLADA.";
+    [SerializeField] private string lockedMessage = "Puerta cerrada. Necesitas la llave del jefe.";
     [SerializeField] private string openMessage = "ACCESO AUTORIZADO.";
     [SerializeField, Min(0.1f)] private float feedbackCooldown = 1.2f;
 
@@ -37,6 +35,8 @@ public class BossGate : MonoBehaviour
 
     private float lastFeedbackTime = -999f;
     private bool subscribedToKeys;
+    private bool subscribedToBossKey;
+    private GameManager subscribedGameManager;
     private Coroutine flashRoutine;
     private UIManager uiManager;
     private CameraFollow cameraFollow;
@@ -44,47 +44,84 @@ public class BossGate : MonoBehaviour
     private void Awake()
     {
         if (blockingCollider == null) blockingCollider = GetComponent<Collider2D>();
-        if (gateVisual == null) gateVisual = transform;
+        if (gateVisual == null)
+            gateVisual = doorVisual != null ? doorVisual.transform : transform;
         ApplyLightColor(lockedLightColor);
     }
 
     private void OnEnable()
     {
-        TrySubscribeKeys();
+        TrySubscribeToGameManager();
     }
 
     private void OnDisable()
     {
-        if (subscribedToKeys && GameManager.Instance != null)
-            GameManager.Instance.OnKeysChanged -= HandleKeysChanged;
-        subscribedToKeys = false;
+        UnsubscribeFromGameManager();
     }
 
     private void Start()
     {
-        TrySubscribeKeys();
-        // Por si las llaves ya estaban completas al cargar la escena.
-        if (requiresAllKeys && GameManager.Instance != null && GameManager.Instance.HasAllKeys)
-            Open();
+        TrySubscribeToGameManager();
+        if (CanOpen()) Open();
     }
 
     private void Update()
     {
-        // GameManager puede inicializarse después que esta puerta en la primera escena.
-        if (!subscribedToKeys) TrySubscribeKeys();
+        // GameManager puede inicializarse después que esta puerta al cargar la primera escena.
+        if (subscribedGameManager != GameManager.Instance)
+            TrySubscribeToGameManager();
     }
 
-    private void TrySubscribeKeys()
+    private void TrySubscribeToGameManager()
     {
-        if (subscribedToKeys || !requiresAllKeys || GameManager.Instance == null) return;
-        GameManager.Instance.OnKeysChanged += HandleKeysChanged;
-        subscribedToKeys = true;
+        GameManager manager = GameManager.Instance;
+        if (manager == null) return;
+        if (subscribedGameManager != manager)
+        {
+            UnsubscribeFromGameManager();
+            subscribedGameManager = manager;
+        }
+
+        if (requiresAllKeys && !subscribedToKeys)
+        {
+            manager.OnKeysChanged += HandleKeysChanged;
+            subscribedToKeys = true;
+        }
+        if (requiresBossKey && !subscribedToBossKey)
+        {
+            manager.OnBossKeyChanged += HandleBossKeyChanged;
+            subscribedToBossKey = true;
+        }
+    }
+
+    private void UnsubscribeFromGameManager()
+    {
+        if (subscribedGameManager != null)
+        {
+            if (subscribedToKeys) subscribedGameManager.OnKeysChanged -= HandleKeysChanged;
+            if (subscribedToBossKey) subscribedGameManager.OnBossKeyChanged -= HandleBossKeyChanged;
+        }
+        subscribedToKeys = false;
+        subscribedToBossKey = false;
+        subscribedGameManager = null;
     }
 
     private void HandleKeysChanged(int collected)
     {
-        if (GameManager.Instance != null && GameManager.Instance.HasAllKeys)
-            Open();
+        if (CanOpen()) Open();
+    }
+
+    private void HandleBossKeyChanged(bool hasBossKey)
+    {
+        if (hasBossKey && CanOpen()) Open();
+    }
+
+    private bool CanOpen()
+    {
+        GameManager manager = GameManager.Instance;
+        if (manager == null || (!requiresAllKeys && !requiresBossKey)) return false;
+        return (!requiresAllKeys || manager.HasAllKeys) &&
+               (!requiresBossKey || manager.HasBossKey);
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
@@ -117,19 +154,25 @@ public class BossGate : MonoBehaviour
 
     private string GetLockedMessage()
     {
-        var gm = GameManager.Instance;
-        if (requiresAllKeys && gm != null)
-            return $"ACCESO DENEGADO: fragmentos clave {gm.CollectedKeyCount}/{GameManager.KeyFragmentCount}.";
+        GameManager manager = GameManager.Instance;
+        if (requiresBossKey) return lockedMessage;
+        if (requiresAllKeys && manager != null)
+            return $"ACCESO DENEGADO: fragmentos clave {manager.CollectedKeyCount}/{GameManager.KeyFragmentCount}.";
         return lockedMessage;
     }
 
-    /// <summary>
-    /// Abre la puerta: desactiva el bloqueo, ilumina en verde y reproduce FX. Idempotente.
-    /// </summary>
+    /// <summary>Abre la puerta de forma idempotente; también sirve para la salida del jefe.</summary>
     public void Open()
     {
         if (IsOpen) return;
         IsOpen = true;
+        OnGateOpened?.Invoke();
+
+        if (disableWholeObjectOnOpen)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
 
         if (blockingCollider != null) blockingCollider.enabled = false;
         ApplyLightColor(openLightColor);
@@ -138,8 +181,6 @@ public class BossGate : MonoBehaviour
         SpawnOpenFX();
         if (openDuration > 0f && gateVisual != null)
             StartCoroutine(SlideOpenRoutine());
-
-        OnGateOpened?.Invoke();
     }
 
     private IEnumerator SlideOpenRoutine()
@@ -151,7 +192,7 @@ public class BossGate : MonoBehaviour
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / openDuration);
-            t = 1f - (1f - t) * (1f - t); // ease-out
+            t = 1f - (1f - t) * (1f - t);
             gateVisual.position = Vector3.Lerp(startPos, endPos, t);
             yield return null;
         }
@@ -177,10 +218,10 @@ public class BossGate : MonoBehaviour
 
     private void SpawnOpenFX()
     {
-        var fx = new GameObject("GateOpenFX");
+        GameObject fx = new GameObject("GateOpenFX");
         fx.transform.position = gateVisual != null ? gateVisual.position : transform.position;
-        var particles = fx.AddComponent<ParticleSystem>();
-        var main = particles.main;
+        ParticleSystem particles = fx.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = particles.main;
         main.playOnAwake = false;
         particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         main.loop = false;
@@ -191,24 +232,24 @@ public class BossGate : MonoBehaviour
         main.startColor = openFxColor;
         main.maxParticles = 40;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        var emission = particles.emission;
+        ParticleSystem.EmissionModule emission = particles.emission;
         emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 28) });
-        var shape = particles.shape;
+        ParticleSystem.ShapeModule shape = particles.shape;
         shape.shapeType = ParticleSystemShapeType.Circle;
         shape.radius = 0.6f;
-        var fade = particles.colorOverLifetime;
+        ParticleSystem.ColorOverLifetimeModule fade = particles.colorOverLifetime;
         fade.enabled = true;
-        var gradient = new Gradient();
+        Gradient gradient = new Gradient();
         gradient.SetKeys(
             new[] { new GradientColorKey(openFxColor, 0f), new GradientColorKey(Color.white, 1f) },
             new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
         fade.color = gradient;
-        var renderer = fx.GetComponent<ParticleSystemRenderer>();
+        ParticleSystemRenderer renderer = fx.GetComponent<ParticleSystemRenderer>();
         renderer.sortingOrder = 20;
-        var shader = Shader.Find("Sprites/Default");
+        Shader shader = Shader.Find("Sprites/Default");
         if (shader != null)
         {
-            var fxMaterial = new Material(shader);
+            Material fxMaterial = new Material(shader);
             renderer.sharedMaterial = fxMaterial;
             Destroy(fxMaterial, 1.2f);
         }

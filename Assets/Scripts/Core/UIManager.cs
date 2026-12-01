@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,12 +40,16 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject lensOverlay;
     [SerializeField] private Text weaponText;
     [SerializeField] private Text tutorialText;
+    [SerializeField] private GameObject terminalMessagePanel;
+    [SerializeField] private Text terminalMessageText;
 
     [Header("La Voz / Consola")]
     [SerializeField] private Text voiceText;
     [SerializeField] private CanvasGroup voiceCanvasGroup;
     [SerializeField] private int voiceMaxLines = 3;
     [SerializeField] private float voiceFadeDuration = 0.35f;
+    [SerializeField, Min(0.001f)] private float voiceCharacterInterval = 0.014f;
+    [SerializeField, Min(1)] private int voiceTypingSoundEveryCharacters = 4;
 
     [Header("Boss")]
     [SerializeField] private GameObject bossHealthPanel;
@@ -56,6 +61,14 @@ public class UIManager : MonoBehaviour
     [SerializeField] private CanvasGroup screenDimGroup;
     [SerializeField] private Image screenDimImage;
 
+    [Header("Damage FX")]
+    [SerializeField] private CanvasGroup damageVignetteGroup;
+    [SerializeField, Range(0f, 1f)] private float damageFlashAlpha = 0.35f;
+    [SerializeField, Min(0f)] private float damageFlashDuration = 0.25f;
+
+    [Header("Reticle")]
+    [SerializeField] private GameObject reticle;
+
     // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
     private HealthSystem healthSystem;
     private GameManager gameManager;
@@ -63,11 +76,18 @@ public class UIManager : MonoBehaviour
     // Estado interno
     private readonly List<string> voiceLines = new List<string>();
     private Coroutine voiceRoutine;
+    private Coroutine voiceTypingRoutine;
+    private Text voiceHeaderText;
+    private Text voiceStatusText;
+    private Image voiceSignalLed;
     private BossGolemController boundBoss;
     private float bossHealthTarget = 1f;
     private Coroutine panelPresentationRoutine;
     private GameObject presentedEndPanel;
     private Coroutine screenDimRoutine;
+    private Coroutine damageFlashRoutine;
+    private float lastKnownHealthPct = 1f;
+    private CanvasGroup terminalMessageGroup;
 
     // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
     public Transform CinemachineTarget { get; set; }
@@ -120,6 +140,7 @@ public class UIManager : MonoBehaviour
         }
 
         EnsureEndPanels();
+        EnsureTerminalMessageUI();
 
         // Inicializar UI desde el estado real del GameManager
         UpdateHealthUI(1f); // Empezar con HP lleno
@@ -133,6 +154,15 @@ public class UIManager : MonoBehaviour
             screenDimGroup.blocksRaycasts = false;
             screenDimGroup.gameObject.SetActive(true);
         }
+
+        if (damageVignetteGroup != null)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageVignetteGroup.blocksRaycasts = false;
+        }
+
+        EnsureVoiceUI();
+        EnsureVoiceConsoleVisuals();
     }
 
     private void Start()
@@ -180,6 +210,10 @@ public class UIManager : MonoBehaviour
     public void UpdateHealthUI(float percentage)
     {
         float pct = Mathf.Clamp01(percentage);
+        if (pct < lastKnownHealthPct - 0.0001f)
+            PlayDamageFlash();
+        lastKnownHealthPct = pct;
+
         Image fill = healthBarFill != null ? healthBarFill : healthBarImage;
         if (fill != null)
         {
@@ -270,6 +304,18 @@ public class UIManager : MonoBehaviour
 
     public void ShowTutorialMessage(string message, float duration = 3f)
     {
+        EnsureTerminalMessageUI();
+        if (terminalMessageText != null && terminalMessagePanel != null)
+        {
+            terminalMessagePanel.SetActive(true);
+            terminalMessageText.text = "> " + message;
+            if (terminalMessageGroup != null)
+                terminalMessageGroup.alpha = 1f;
+            CancelInvoke(nameof(HideTutorialMessage));
+            if (duration > 0f) Invoke(nameof(HideTutorialMessage), duration);
+            return;
+        }
+
         if (tutorialText == null)
         {
             Debug.Log("[UIManager] " + message);
@@ -284,23 +330,96 @@ public class UIManager : MonoBehaviour
     public void HideTutorialMessage()
     {
         if (tutorialText != null) tutorialText.gameObject.SetActive(false);
+        if (terminalMessagePanel != null)
+            terminalMessagePanel.SetActive(false);
+    }
+
+    private void EnsureTerminalMessageUI()
+    {
+        if (terminalMessageText != null)
+        {
+            if (terminalMessageGroup == null && terminalMessagePanel != null)
+                terminalMessageGroup = terminalMessagePanel.GetComponent<CanvasGroup>();
+            return;
+        }
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+
+        terminalMessagePanel = new GameObject("TerminalMessagePanel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        terminalMessagePanel.transform.SetParent(canvas.transform, false);
+        Image background = terminalMessagePanel.GetComponent<Image>();
+        background.color = new Color(0.015f, 0.035f, 0.03f, 0.92f);
+        background.raycastTarget = false;
+
+        RectTransform panelRect = terminalMessagePanel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0f, 1f);
+        panelRect.anchorMax = new Vector2(0f, 1f);
+        panelRect.pivot = new Vector2(0f, 1f);
+        panelRect.anchoredPosition = new Vector2(32f, -158f);
+        panelRect.sizeDelta = new Vector2(620f, 112f);
+
+        terminalMessageGroup = terminalMessagePanel.GetComponent<CanvasGroup>();
+        terminalMessageGroup.alpha = 0f;
+        terminalMessageGroup.interactable = false;
+        terminalMessageGroup.blocksRaycasts = false;
+
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        var headerObject = new GameObject("TerminalHeader", typeof(RectTransform), typeof(Text));
+        headerObject.transform.SetParent(terminalMessagePanel.transform, false);
+        Text header = headerObject.GetComponent<Text>();
+        header.font = font;
+        header.fontSize = 14;
+        header.fontStyle = FontStyle.Bold;
+        header.color = new Color(0.2f, 0.9f, 1f, 1f);
+        header.text = "NULL-13 // REGISTRO DEL SISTEMA";
+        header.raycastTarget = false;
+        RectTransform headerRect = header.rectTransform;
+        headerRect.anchorMin = new Vector2(0f, 1f);
+        headerRect.anchorMax = new Vector2(1f, 1f);
+        headerRect.pivot = new Vector2(0f, 1f);
+        headerRect.offsetMin = new Vector2(12f, -26f);
+        headerRect.offsetMax = new Vector2(-12f, -8f);
+
+        var messageObject = new GameObject("TerminalMessage", typeof(RectTransform), typeof(Text));
+        messageObject.transform.SetParent(terminalMessagePanel.transform, false);
+        terminalMessageText = messageObject.GetComponent<Text>();
+        terminalMessageText.font = font;
+        terminalMessageText.fontSize = 20;
+        terminalMessageText.color = new Color(0.3f, 1f, 0.55f, 1f);
+        terminalMessageText.alignment = TextAnchor.UpperLeft;
+        terminalMessageText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        terminalMessageText.verticalOverflow = VerticalWrapMode.Overflow;
+        terminalMessageText.raycastTarget = false;
+        RectTransform messageRect = terminalMessageText.rectTransform;
+        messageRect.anchorMin = Vector2.zero;
+        messageRect.anchorMax = Vector2.one;
+        messageRect.offsetMin = new Vector2(12f, 10f);
+        messageRect.offsetMax = new Vector2(-12f, -30f);
+        terminalMessagePanel.SetActive(false);
     }
 
     public void ShowVoiceMessage(string message, float duration = 4f)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
         EnsureVoiceUI();
+        EnsureVoiceConsoleVisuals();
         if (voiceText == null)
         {
             Debug.Log("[LA VOZ] " + message);
             return;
         }
 
-        voiceLines.Add("> " + message);
+        voiceLines.Add(">> " + message);
         while (voiceLines.Count > Mathf.Max(1, voiceMaxLines))
             voiceLines.RemoveAt(0);
 
-        voiceText.text = string.Join("\n", voiceLines);
+        string history = voiceLines.Count > 1
+            ? string.Join("\n", voiceLines.GetRange(0, voiceLines.Count - 1)) + "\n"
+            : string.Empty;
+        string linePrefix = ">> ";
+        voiceText.text = history + linePrefix;
         if (voiceCanvasGroup != null) voiceCanvasGroup.alpha = 1f;
         else
         {
@@ -309,19 +428,28 @@ public class UIManager : MonoBehaviour
             voiceText.color = c;
         }
 
+        if (voiceStatusText != null) voiceStatusText.text = "RECIBIENDO";
+        if (voiceSignalLed != null) voiceSignalLed.color = new Color(0.45f, 1f, 0.52f, 1f);
+        AudioManager.Instance?.PlayVoiceTerminalReceive();
+
+        if (voiceTypingRoutine != null) StopCoroutine(voiceTypingRoutine);
+        voiceTypingRoutine = StartCoroutine(VoiceTypeRoutine(history + linePrefix, message));
+
         if (voiceRoutine != null) StopCoroutine(voiceRoutine);
-        voiceRoutine = StartCoroutine(VoiceFadeRoutine(duration));
+        float typeDuration = message.Length * Mathf.Max(0.001f, voiceCharacterInterval);
+        voiceRoutine = StartCoroutine(VoiceFadeRoutine(duration + typeDuration));
     }
 
     private void EnsureVoiceUI()
     {
-        if (voiceText != null) return;
-
-        var existing = GameObject.Find("VoiceConsoleText");
-        if (existing != null)
+        if (voiceText == null)
         {
-            voiceText = existing.GetComponent<Text>();
-            voiceCanvasGroup = existing.GetComponent<CanvasGroup>();
+            var existing = GameObject.Find("VoiceConsoleText");
+            if (existing != null)
+            {
+                voiceText = existing.GetComponent<Text>();
+                voiceCanvasGroup = existing.GetComponent<CanvasGroup>();
+            }
         }
 
         if (voiceText == null)
@@ -332,7 +460,8 @@ public class UIManager : MonoBehaviour
             var panel = new GameObject("VoiceConsolePanel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
             panel.transform.SetParent(canvas.transform, false);
             var img = panel.GetComponent<Image>();
-            img.color = new Color(0f, 0f, 0f, 0.35f);
+            img.color = new Color(0.008f, 0.02f, 0.014f, 0.94f);
+            img.raycastTarget = false;
             var panelRt = panel.GetComponent<RectTransform>();
             panelRt.anchorMin = new Vector2(0f, 0f);
             panelRt.anchorMax = new Vector2(0f, 0f);
@@ -340,7 +469,9 @@ public class UIManager : MonoBehaviour
             panelRt.anchoredPosition = new Vector2(40f, 40f);
             panelRt.sizeDelta = new Vector2(760f, 110f);
             voiceCanvasGroup = panel.GetComponent<CanvasGroup>();
-            voiceCanvasGroup.alpha = 1f;
+            voiceCanvasGroup.alpha = 0f;
+            voiceCanvasGroup.blocksRaycasts = false;
+            voiceCanvasGroup.interactable = false;
 
             var textGO = new GameObject("VoiceConsoleText", typeof(RectTransform), typeof(Text));
             textGO.transform.SetParent(panel.transform, false);
@@ -350,6 +481,7 @@ public class UIManager : MonoBehaviour
             voiceText.fontSize = 22;
             voiceText.alignment = TextAnchor.LowerLeft;
             voiceText.color = new Color(0.2f, 1f, 0.35f, 1f);
+            voiceText.raycastTarget = false;
             voiceText.horizontalOverflow = HorizontalWrapMode.Wrap;
             voiceText.verticalOverflow = VerticalWrapMode.Overflow;
             var textRt = textGO.GetComponent<RectTransform>();
@@ -361,6 +493,156 @@ public class UIManager : MonoBehaviour
 
         if (voiceText != null && voiceCanvasGroup == null)
             voiceCanvasGroup = voiceText.GetComponentInParent<CanvasGroup>();
+    }
+
+    private void EnsureVoiceConsoleVisuals()
+    {
+        if (voiceText == null) return;
+
+        if (voiceCanvasGroup == null)
+            voiceCanvasGroup = voiceText.GetComponentInParent<CanvasGroup>();
+
+        Transform panel = voiceCanvasGroup != null ? voiceCanvasGroup.transform : voiceText.transform.parent;
+        if (panel == null) return;
+
+        if (voiceCanvasGroup != null)
+        {
+            voiceCanvasGroup.blocksRaycasts = false;
+            voiceCanvasGroup.interactable = false;
+        }
+
+        var panelImage = panel.GetComponent<Image>();
+        if (panelImage != null)
+        {
+            panelImage.color = new Color(0.006f, 0.018f, 0.012f, 0.94f);
+            panelImage.raycastTarget = false;
+            var outline = panelImage.GetComponent<Outline>();
+            if (outline == null) outline = panelImage.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.12f, 0.95f, 0.36f, 0.92f);
+            outline.effectDistance = new Vector2(1f, -1f);
+            outline.useGraphicAlpha = true;
+        }
+
+        var header = GetOrCreateVoiceChild(panel, "VoiceHeader", typeof(RectTransform), typeof(Image));
+        var headerImage = header.GetComponent<Image>();
+        headerImage.color = new Color(0.015f, 0.095f, 0.047f, 0.98f);
+        headerImage.raycastTarget = false;
+        var headerRect = header.GetComponent<RectTransform>();
+        headerRect.anchorMin = new Vector2(0f, 1f);
+        headerRect.anchorMax = new Vector2(1f, 1f);
+        headerRect.pivot = new Vector2(0.5f, 1f);
+        headerRect.anchoredPosition = Vector2.zero;
+        headerRect.sizeDelta = new Vector2(0f, 25f);
+
+        var titleObject = GetOrCreateVoiceChild(header.transform, "VoiceHeaderTitle", typeof(RectTransform), typeof(Text));
+        voiceHeaderText = titleObject.GetComponent<Text>();
+        ConfigureVoiceLabel(voiceHeaderText, "LA VOZ  //  ENLACE DE TERMINAL", 12, FontStyle.Bold, TextAnchor.MiddleLeft, new Color(0.44f, 1f, 0.57f, 1f));
+        var titleRect = voiceHeaderText.rectTransform;
+        titleRect.anchorMin = Vector2.zero;
+        titleRect.anchorMax = Vector2.one;
+        titleRect.offsetMin = new Vector2(12f, 0f);
+        titleRect.offsetMax = new Vector2(-104f, 0f);
+
+        var statusObject = GetOrCreateVoiceChild(header.transform, "VoiceStatus", typeof(RectTransform), typeof(Text));
+        voiceStatusText = statusObject.GetComponent<Text>();
+        ConfigureVoiceLabel(voiceStatusText, "EN LÍNEA", 10, FontStyle.Bold, TextAnchor.MiddleRight, new Color(0.5f, 1f, 0.55f, 1f));
+        var statusRect = voiceStatusText.rectTransform;
+        statusRect.anchorMin = new Vector2(1f, 0f);
+        statusRect.anchorMax = new Vector2(1f, 1f);
+        statusRect.pivot = new Vector2(1f, 0.5f);
+        statusRect.anchoredPosition = new Vector2(-20f, 0f);
+        statusRect.sizeDelta = new Vector2(70f, 0f);
+
+        var ledObject = GetOrCreateVoiceChild(header.transform, "VoiceSignalLED", typeof(RectTransform), typeof(Image));
+        voiceSignalLed = ledObject.GetComponent<Image>();
+        voiceSignalLed.color = new Color(0.2f, 0.9f, 0.32f, 1f);
+        voiceSignalLed.raycastTarget = false;
+        var ledRect = voiceSignalLed.rectTransform;
+        ledRect.anchorMin = new Vector2(1f, 0.5f);
+        ledRect.anchorMax = new Vector2(1f, 0.5f);
+        ledRect.pivot = new Vector2(0.5f, 0.5f);
+        ledRect.anchoredPosition = new Vector2(-98f, 0f);
+        ledRect.sizeDelta = new Vector2(7f, 7f);
+
+        var scanlineObject = GetOrCreateVoiceChild(panel, "VoiceScanline", typeof(RectTransform), typeof(Image));
+        var scanlineImage = scanlineObject.GetComponent<Image>();
+        scanlineImage.color = new Color(0.22f, 1f, 0.45f, 0.24f);
+        scanlineImage.raycastTarget = false;
+        var scanlineRect = scanlineImage.rectTransform;
+        scanlineRect.anchorMin = new Vector2(0f, 1f);
+        scanlineRect.anchorMax = new Vector2(1f, 1f);
+        scanlineRect.pivot = new Vector2(0.5f, 1f);
+        scanlineRect.anchoredPosition = new Vector2(0f, -27f);
+        scanlineRect.sizeDelta = new Vector2(0f, 1f);
+
+        voiceText.fontSize = Mathf.Clamp(voiceText.fontSize, 16, 19);
+        voiceText.fontStyle = FontStyle.Normal;
+        voiceText.alignment = TextAnchor.UpperLeft;
+        voiceText.color = new Color(0.42f, 1f, 0.58f, 1f);
+        voiceText.raycastTarget = false;
+        voiceText.supportRichText = false;
+        voiceText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        voiceText.verticalOverflow = VerticalWrapMode.Overflow;
+        var bodyRect = voiceText.rectTransform;
+        bodyRect.anchorMin = Vector2.zero;
+        bodyRect.anchorMax = Vector2.one;
+        bodyRect.offsetMin = new Vector2(14f, 9f);
+        bodyRect.offsetMax = new Vector2(-14f, -32f);
+        voiceText.transform.SetAsLastSibling();
+    }
+
+    private static GameObject GetOrCreateVoiceChild(Transform parent, string childName, params System.Type[] components)
+    {
+        Transform existing = parent.Find(childName);
+        if (existing != null) return existing.gameObject;
+
+        var child = new GameObject(childName, components);
+        child.transform.SetParent(parent, false);
+        return child;
+    }
+
+    private static void ConfigureVoiceLabel(Text label, string text, int fontSize, FontStyle fontStyle, TextAnchor alignment, Color color)
+    {
+        if (label == null) return;
+        if (label.font == null)
+        {
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (label.font == null) label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        label.text = text;
+        label.fontSize = fontSize;
+        label.fontStyle = fontStyle;
+        label.alignment = alignment;
+        label.color = color;
+        label.raycastTarget = false;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+    }
+
+    private IEnumerator VoiceTypeRoutine(string prefix, string message)
+    {
+        var visible = new StringBuilder(prefix);
+        voiceText.text = prefix + "▌";
+        int soundEvery = Mathf.Max(1, voiceTypingSoundEveryCharacters);
+        float characterDelay = Mathf.Max(0.001f, voiceCharacterInterval);
+
+        for (int i = 0; i < message.Length; i++)
+        {
+            if (voiceText == null) break;
+            visible.Append(message[i]);
+            voiceText.text = visible.ToString() + (i < message.Length - 1 ? "▌" : string.Empty);
+
+            if (i > 0 && i % soundEvery == 0)
+                AudioManager.Instance?.PlayVoiceTerminalTick();
+
+            if (i < message.Length - 1)
+                yield return new WaitForSecondsRealtime(characterDelay);
+        }
+
+        if (voiceText != null) voiceText.text = visible.ToString();
+        if (voiceStatusText != null) voiceStatusText.text = "EN LÍNEA";
+        voiceTypingRoutine = null;
     }
 
     private IEnumerator VoiceFadeRoutine(float duration)
@@ -555,6 +837,65 @@ public class UIManager : MonoBehaviour
             // Por ahora, solo registramos en consola.
             // Debug.Log($"[UIManager] Efecto CRT {(isCritical ? "activado" : "desactivado")}");
         }
+    }
+
+    public void PlayDamageFlash()
+    {
+        if (damageVignetteGroup == null) return;
+        if (damageFlashRoutine != null)
+        {
+            StopCoroutine(damageFlashRoutine);
+            damageFlashRoutine = null;
+        }
+
+        if (!isActiveAndEnabled)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageVignetteGroup.blocksRaycasts = false;
+            return;
+        }
+
+        damageVignetteGroup.blocksRaycasts = false;
+        damageFlashRoutine = StartCoroutine(DamageFlashRoutine());
+    }
+
+    public void SetReticleVisible(bool visible)
+    {
+        if (reticle != null)
+            reticle.SetActive(visible);
+    }
+
+    private IEnumerator DamageFlashRoutine()
+    {
+        float duration = Mathf.Max(0f, damageFlashDuration);
+        damageVignetteGroup.alpha = Mathf.Clamp01(damageFlashAlpha);
+
+        if (duration <= 0f)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageFlashRoutine = null;
+            yield break;
+        }
+
+        float t = 0f;
+        float startAlpha = damageVignetteGroup.alpha;
+        while (t < duration)
+        {
+            if (damageVignetteGroup == null)
+            {
+                damageFlashRoutine = null;
+                yield break;
+            }
+
+            t += Time.unscaledDeltaTime;
+            damageVignetteGroup.alpha = Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(t / duration));
+            yield return null;
+        }
+
+        if (damageVignetteGroup != null)
+            damageVignetteGroup.alpha = 0f;
+
+        damageFlashRoutine = null;
     }
 
     public void SetScreenDim(float alpha)

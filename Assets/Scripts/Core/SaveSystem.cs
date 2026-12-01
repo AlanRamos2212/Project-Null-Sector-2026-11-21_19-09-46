@@ -5,8 +5,8 @@ using System;
 
 /// <summary>
 /// SaveSystem manejar la serialización y guardado/ carga de partidas en formato JSON.
-/// El GameManager llama a este sistema para persistir: posición del jugador,
-/// porcentaje de salud, reboots (intentos de reinicio) y puntuación actual.
+/// El GameManager persiste aquí salud, reboots, puntuación, llaves, pickups,
+/// arma, estado del jefe y posición del jugador.
 /// </summary>
 [Serializable]
 public class SaveData
@@ -19,12 +19,23 @@ public class SaveData
     public int currentZoneIndex; // Build Settings index for the saved scene
     public string sceneName;
     public List<int> keyFragments = new List<int>();
+    public bool hasSecretKey;
+    public bool hasBossKey;
+    public List<string> collectedPickups = new List<string>();
+    public string weaponName = "";
+    public bool bossDefeated;
+    public bool weaponIsBurst;
+    public int weaponBurstCount = 3;
+    public float weaponBurstInterval = 0.08f;
 
     // Constructor por defecto
     public SaveData() { }
 
     // Constructor con datos
-    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex, List<int> keys = null, string sceneName = "")
+    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex,
+        List<int> keys = null, string sceneName = "", bool hasSecretKey = false, bool hasBossKey = false,
+        List<string> pickups = null, string weaponName = "", bool bossDefeated = false,
+        bool weaponIsBurst = false, int weaponBurstCount = 3, float weaponBurstInterval = 0.08f)
     {
         this.healthPercentage = healthPct;
         this.reboots = reboots;
@@ -33,6 +44,14 @@ public class SaveData
         this.currentZoneIndex = zoneIndex;
         this.keyFragments = keys != null ? new List<int>(keys) : new List<int>();
         this.sceneName = sceneName;
+        this.hasSecretKey = hasSecretKey;
+        this.hasBossKey = hasBossKey;
+        this.collectedPickups = pickups != null ? new List<string>(pickups) : new List<string>();
+        this.weaponName = weaponName ?? "";
+        this.bossDefeated = bossDefeated;
+        this.weaponIsBurst = weaponIsBurst;
+        this.weaponBurstCount = Mathf.Max(1, weaponBurstCount);
+        this.weaponBurstInterval = Mathf.Max(0.01f, weaponBurstInterval);
     }
 }
 
@@ -94,9 +113,11 @@ public class SaveSystem
                 SaveData data = JsonUtility.FromJson<SaveData>(json);
                 if (data == null) return null;
                 if (data.keyFragments == null) data.keyFragments = new List<int>();
+                if (data.collectedPickups == null) data.collectedPickups = new List<string>();
+                if (data.weaponName == null) data.weaponName = "";
 
                 Debug.Log("[SavePartida] Partida cargada exitosamente desde: " + savePath);
-                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}");
+                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}, SecretKey: {data.hasSecretKey}, BossKey: {data.hasBossKey}, Pickups: {data.collectedPickups.Count}, BossDefeated: {data.bossDefeated}");
 
                 return data;
             }

@@ -10,6 +10,8 @@ public static class GameplayPrefabSetup
     private const string EnemyPrefabPath = "Assets/Prefabs/Enemy_Base.prefab";
     private const string FallZonePrefabPath = "Assets/Prefabs/FallDeathZone.prefab";
     private const string HazardPrefabPath = "Assets/Prefabs/Hazard_1.prefab";
+    private const string HealthPackPrefabPath = "Assets/Prefabs/HealthPack.prefab";
+    private const string KeyFragmentPrefabPath = "Assets/Prefabs/KeyFragment.prefab";
     private const string PlatformXsPath = "Assets/Prefabs/Platform_XS.prefab";
     private const string PlatformSPath = "Assets/Prefabs/Platform_S.prefab";
     private const string PlatformMPath = "Assets/Prefabs/Platform_M.prefab";
@@ -35,6 +37,8 @@ public static class GameplayPrefabSetup
         GameObject enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(EnemyPrefabPath);
         GameObject fallZonePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FallZonePrefabPath);
         GameObject hazardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HazardPrefabPath);
+        GameObject healthPackPrefab = EnsureHealthPackPrefab();
+        GameObject keyFragmentPrefab = EnsureKeyFragmentPrefab();
         GameObject[] platformPrefabs =
         {
             AssetDatabase.LoadAssetAtPath<GameObject>(PlatformXsPath),
@@ -44,6 +48,7 @@ public static class GameplayPrefabSetup
         };
 
         if (enemyPrefab == null || fallZonePrefab == null || hazardPrefab == null ||
+            healthPackPrefab == null || keyFragmentPrefab == null ||
             platformPrefabs[0] == null || platformPrefabs[1] == null ||
             platformPrefabs[2] == null || platformPrefabs[3] == null)
         {
@@ -55,6 +60,8 @@ public static class GameplayPrefabSetup
         int enemyCount = 0;
         int platformCount = 0;
         int hazardCount = 0;
+        int healthPackCount = 0;
+        int keyFragmentCount = 0;
         int fallZoneCount = 0;
         int saveFailureCount = 0;
 
@@ -76,8 +83,11 @@ public static class GameplayPrefabSetup
             int sceneEnemies = ConvertEnemies(scene, enemyPrefab);
             int scenePlatforms = ConvertPlatforms(scene, platformPrefabs);
             int sceneHazards = ConvertHazards(scene, hazardPrefab);
+            int sceneHealthPacks = ConvertHealthPickups(scene, healthPackPrefab);
+            int sceneKeys = ConvertKeyFragments(scene, keyFragmentPrefab);
             bool addedFallZone = AddFallDeathZone(scene, fallZonePrefab);
-            bool changed = sceneEnemies > 0 || scenePlatforms > 0 || sceneHazards > 0 || addedFallZone;
+            bool changed = sceneEnemies > 0 || scenePlatforms > 0 || sceneHazards > 0 ||
+                sceneHealthPacks > 0 || sceneKeys > 0 || addedFallZone;
             bool saveFailed = false;
 
             if (changed)
@@ -94,6 +104,8 @@ public static class GameplayPrefabSetup
             enemyCount += sceneEnemies;
             platformCount += scenePlatforms;
             hazardCount += sceneHazards;
+            healthPackCount += sceneHealthPacks;
+            keyFragmentCount += sceneKeys;
             if (addedFallZone)
                 fallZoneCount++;
 
@@ -104,7 +116,104 @@ public static class GameplayPrefabSetup
         if (originalActiveScene.IsValid() && originalActiveScene.isLoaded)
             SceneManager.SetActiveScene(originalActiveScene);
 
-        Debug.Log($"[PrefabSetup] Converted enemies={enemyCount}, platforms={platformCount}, hazards={hazardCount}; added fall zones={fallZoneCount}; save failures={saveFailureCount}.");
+        Debug.Log($"[PrefabSetup] Converted enemies={enemyCount}, platforms={platformCount}, hazards={hazardCount}, health packs={healthPackCount}, keys={keyFragmentCount}; added fall zones={fallZoneCount}; save failures={saveFailureCount}.");
+    }
+
+    private static GameObject EnsureHealthPackPrefab()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HealthPackPrefabPath);
+        if (prefab != null)
+            return prefab;
+
+        const string sourceScenePath = "Assets/Scenes/02_SubnivelesCorp.unity";
+        Scene scene = SceneManager.GetSceneByPath(sourceScenePath);
+        bool openedHere = !scene.isLoaded;
+        if (openedHere)
+            scene = EditorSceneManager.OpenScene(sourceScenePath, OpenSceneMode.Additive);
+
+        if (scene.isDirty)
+        {
+            Debug.LogWarning("[PrefabSetup] Cannot create HealthPack.prefab: scene 02 has unsaved changes.");
+            if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            return null;
+        }
+
+        GameObject source = null;
+        GameObject[] sceneObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (GameObject candidate in sceneObjects)
+        {
+            if (candidate != null && candidate.scene == scene && candidate.name == "Prop_Energy_2")
+            {
+                source = candidate;
+                break;
+            }
+        }
+
+        if (source == null || source.GetComponent<Pickup>() == null ||
+            source.GetComponent<SpriteRenderer>() == null || source.GetComponent<Collider2D>() == null)
+        {
+            Debug.LogError("[PrefabSetup] Prop_Energy_2 in scene 02 must have Pickup, SpriteRenderer, and Collider2D.");
+            if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            return null;
+        }
+
+        GameObject savedPrefab = PrefabUtility.SaveAsPrefabAssetAndConnect(
+            source, HealthPackPrefabPath, InteractionMode.AutomatedAction);
+        if (savedPrefab == null)
+        {
+            Debug.LogError("[PrefabSetup] Could not create HealthPack.prefab from Prop_Energy_2.");
+            return null;
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        bool saveFailed = !EditorSceneManager.SaveScene(scene);
+        if (saveFailed)
+            Debug.LogError("[PrefabSetup] HealthPack prefab was created, but scene 02 could not be saved.");
+        if (openedHere && !saveFailed)
+            EditorSceneManager.CloseScene(scene, true);
+
+        AssetDatabase.Refresh();
+        return AssetDatabase.LoadAssetAtPath<GameObject>(HealthPackPrefabPath);
+    }
+
+    private static GameObject EnsureKeyFragmentPrefab()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(KeyFragmentPrefabPath);
+        if (prefab != null && prefab.GetComponent<KeyFragment>() != null &&
+            prefab.GetComponent<SpriteRenderer>() != null && prefab.GetComponent<Collider2D>() != null)
+            return prefab;
+
+        Sprite keySprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/SpaceRunner/Effects/Other sprites/Diamond.png");
+        if (keySprite == null)
+        {
+            Debug.LogError("[PrefabSetup] Diamond.png could not be loaded as a Sprite for KeyFragment.prefab.");
+            return null;
+        }
+
+        var source = new GameObject("KeyFragment");
+        var renderer = source.AddComponent<SpriteRenderer>();
+        renderer.sprite = keySprite;
+        renderer.color = new Color(1f, 0.05f, 0.72f, 1f);
+        renderer.sortingOrder = 7;
+        var collider = source.AddComponent<BoxCollider2D>();
+        collider.isTrigger = true;
+        collider.size = new Vector2(0.8f, 0.8f);
+        var fragment = source.AddComponent<KeyFragment>();
+        var fragmentData = new SerializedObject(fragment);
+        fragmentData.FindProperty("id").intValue = 0;
+        fragmentData.ApplyModifiedPropertiesWithoutUndo();
+        source.AddComponent<FloatBob>();
+
+        GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(source, KeyFragmentPrefabPath);
+        UnityEngine.Object.DestroyImmediate(source);
+        if (savedPrefab == null)
+        {
+            Debug.LogError("[PrefabSetup] Could not create KeyFragment.prefab.");
+            return null;
+        }
+
+        AssetDatabase.Refresh();
+        return AssetDatabase.LoadAssetAtPath<GameObject>(KeyFragmentPrefabPath);
     }
 
     private static int ConvertEnemies(Scene scene, GameObject prefab)
@@ -246,6 +355,109 @@ public static class GameplayPrefabSetup
                 EditorUtility.CopySerialized(oldHazard, newHazard);
                 CopySpriteRenderer(oldRenderer, instance.GetComponent<SpriteRenderer>());
                 CopyColliders(oldColliders, instance);
+                instance.SetActive(isActive);
+                return true;
+            });
+
+            if (replacement != null)
+                converted++;
+        }
+
+        return converted;
+    }
+
+    private static int ConvertHealthPickups(Scene scene, GameObject prefab)
+    {
+        Pickup[] pickups = UnityEngine.Object.FindObjectsByType<Pickup>(FindObjectsInactive.Include);
+        int converted = 0;
+
+        foreach (Pickup oldPickup in pickups)
+        {
+            if (oldPickup == null || oldPickup.gameObject.scene != scene ||
+                oldPickup.GetComponent<HealthSystem>() != null ||
+                PrefabUtility.IsPartOfPrefabInstance(oldPickup.gameObject))
+                continue;
+
+            var oldPickupObject = new SerializedObject(oldPickup);
+            SerializedProperty healProperty = oldPickupObject.FindProperty("healAmount");
+            if (healProperty == null || healProperty.floatValue <= 0f)
+                continue;
+
+            GameObject original = oldPickup.gameObject;
+            if (!HasOnlyComponents(original, typeof(Transform), typeof(Pickup),
+                typeof(SpriteRenderer), typeof(BoxCollider2D), typeof(FloatBob)))
+                continue;
+
+            SpriteRenderer oldRenderer = original.GetComponent<SpriteRenderer>();
+            BoxCollider2D[] oldColliders = original.GetComponents<BoxCollider2D>();
+            FloatBob oldBob = original.GetComponent<FloatBob>();
+            bool isActive = original.activeSelf;
+
+            GameObject replacement = ReplaceWithPrefab(original, prefab, scene, instance =>
+            {
+                Pickup newPickup = instance.GetComponent<Pickup>();
+                if (newPickup == null)
+                {
+                    Debug.LogError($"[PrefabSetup] HealthPack prefab is missing Pickup: {original.name}.");
+                    return false;
+                }
+
+                EditorUtility.CopySerialized(oldPickup, newPickup);
+                CopySpriteRenderer(oldRenderer, instance.GetComponent<SpriteRenderer>());
+                CopyColliders(oldColliders, instance);
+                FloatBob newBob = instance.GetComponent<FloatBob>();
+                if (oldBob != null && newBob != null)
+                    EditorUtility.CopySerialized(oldBob, newBob);
+                instance.SetActive(isActive);
+                return true;
+            });
+
+            if (replacement != null)
+                converted++;
+        }
+
+        return converted;
+    }
+
+    private static int ConvertKeyFragments(Scene scene, GameObject prefab)
+    {
+        KeyFragment[] fragments = UnityEngine.Object.FindObjectsByType<KeyFragment>(FindObjectsInactive.Include);
+        int converted = 0;
+
+        foreach (KeyFragment oldFragment in fragments)
+        {
+            if (oldFragment == null || oldFragment.gameObject.scene != scene ||
+                PrefabUtility.IsPartOfPrefabInstance(oldFragment.gameObject))
+                continue;
+
+            GameObject original = oldFragment.gameObject;
+            if (!HasOnlyComponents(original, typeof(Transform), typeof(KeyFragment),
+                typeof(SpriteRenderer), typeof(BoxCollider2D), typeof(FloatBob)))
+                continue;
+
+            SpriteRenderer oldRenderer = original.GetComponent<SpriteRenderer>();
+            BoxCollider2D[] oldColliders = original.GetComponents<BoxCollider2D>();
+            FloatBob oldBob = original.GetComponent<FloatBob>();
+            bool isActive = original.activeSelf;
+
+            GameObject replacement = ReplaceWithPrefab(original, prefab, scene, instance =>
+            {
+                KeyFragment newFragment = instance.GetComponent<KeyFragment>();
+                if (newFragment == null)
+                {
+                    Debug.LogError($"[PrefabSetup] KeyFragment prefab is missing KeyFragment: {original.name}.");
+                    return false;
+                }
+
+                EditorUtility.CopySerialized(oldFragment, newFragment);
+                CopySpriteRenderer(oldRenderer, instance.GetComponent<SpriteRenderer>());
+                SpriteRenderer newRenderer = instance.GetComponent<SpriteRenderer>();
+                if (newRenderer != null)
+                    newRenderer.color = new Color(1f, 0.05f, 0.72f, 1f);
+                CopyColliders(oldColliders, instance);
+                FloatBob newBob = instance.GetComponent<FloatBob>();
+                if (oldBob != null && newBob != null)
+                    EditorUtility.CopySerialized(oldBob, newBob);
                 instance.SetActive(isActive);
                 return true;
             });

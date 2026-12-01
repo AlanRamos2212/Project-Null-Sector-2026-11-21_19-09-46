@@ -28,6 +28,8 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip bossRoarSfx;
     private AudioClip bossWarningSfx;
     private AudioClip bossLaserSfx;
+    private AudioClip voiceTerminalReceiveSfx;
+    private AudioClip voiceTerminalTickSfx;
 
     private int sfxIndex;
 
@@ -44,6 +46,8 @@ public class AudioManager : MonoBehaviour
         TryAutoLoadClips();
         bossWarningSfx = CreateBossWarningClip();
         bossLaserSfx = CreateBossLaserClip();
+        voiceTerminalReceiveSfx = CreateVoiceTerminalReceiveClip();
+        voiceTerminalTickSfx = CreateVoiceTerminalTickClip();
     }
 
     private void EnsureSources()
@@ -128,6 +132,52 @@ public class AudioManager : MonoBehaviour
     public void PlayBossRoar() => PlaySFX(bossRoarSfx, 0.9f);
     public void PlayBossWarning() => PlaySFX(bossWarningSfx, 0.72f);
     public void PlayBossLaser() => PlaySFX(bossLaserSfx, 0.82f);
+    public void PlayVoiceTerminalReceive() => PlaySFX(voiceTerminalReceiveSfx, 0.48f);
+    public void PlayVoiceTerminalTick() => PlaySFX(voiceTerminalTickSfx, 0.14f);
+
+    private static AudioClip CreateVoiceTerminalReceiveClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.19f;
+        int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+        var samples = new float[sampleCount];
+        float phase = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = (float)i / sampleRate;
+            float frequency = time < 0.045f ? 720f : time < 0.095f ? 1120f : time < 0.14f ? 1480f : 880f;
+            float envelope = Mathf.Clamp01(time / 0.004f) * Mathf.Clamp01((duration - time) / 0.035f);
+            phase += 2f * Mathf.PI * frequency / sampleRate;
+            samples[i] = envelope * 0.34f * (Mathf.Sin(phase) + 0.16f * Mathf.Sin(phase * 2f));
+        }
+
+        var clip = AudioClip.Create("VoiceTerminal_Receive_Procedural", sampleCount, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private static AudioClip CreateVoiceTerminalTickClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.026f;
+        int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+        var samples = new float[sampleCount];
+        float phase = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float progress = (float)i / sampleCount;
+            float frequency = Mathf.Lerp(1780f, 1180f, progress);
+            float envelope = Mathf.Exp(-progress * 7f) * (1f - progress);
+            phase += 2f * Mathf.PI * frequency / sampleRate;
+            samples[i] = envelope * 0.22f * Mathf.Sin(phase);
+        }
+
+        var clip = AudioClip.Create("VoiceTerminal_Tick_Procedural", sampleCount, 1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
 
     private static AudioClip CreateBossWarningClip()
     {
@@ -193,5 +243,9 @@ public class AudioManager : MonoBehaviour
             Destroy(bossWarningSfx);
         if (bossLaserSfx != null)
             Destroy(bossLaserSfx);
+        if (voiceTerminalReceiveSfx != null)
+            Destroy(voiceTerminalReceiveSfx);
+        if (voiceTerminalTickSfx != null)
+            Destroy(voiceTerminalTickSfx);
     }
 }

@@ -27,6 +27,7 @@ public class EnemyHealth : HealthSystem
     private float lastContactTime;
     private bool isPlayerInContact = false;
     private bool isActive = true;
+    private bool playerCollisionIgnored = false;
     private HealthSystem playerHealthSystem;
     public bool IsActive => isActive;
 
@@ -48,7 +49,54 @@ public class EnemyHealth : HealthSystem
             Invoke(nameof(ActivateEnemy), spawnDelay);
         }
 
+        IgnorePlayerCollision();
         Debug.Log("[EnemyHealth] Componente HealthSystem heredado activado.");
+    }
+
+    private void Start()
+    {
+        IgnorePlayerCollision();
+    }
+
+    private void IgnorePlayerCollision()
+    {
+        if (playerCollisionIgnored) return;
+
+        GameObject player = null;
+        try
+        {
+            player = GameObject.FindGameObjectWithTag("Player");
+        }
+        catch
+        {
+            player = null;
+        }
+
+        if (player == null)
+        {
+            var pc = FindFirstObjectByType<PlayerController>();
+            player = pc != null ? pc.gameObject : null;
+        }
+
+        if (player == null) return;
+
+        Collider2D[] enemyColliders = GetComponents<Collider2D>();
+        Collider2D[] playerColliders = player.GetComponentsInChildren<Collider2D>();
+
+        for (int i = 0; i < enemyColliders.Length; i++)
+        {
+            Collider2D enemyCol = enemyColliders[i];
+            if (enemyCol == null || enemyCol.isTrigger) continue;
+
+            for (int j = 0; j < playerColliders.Length; j++)
+            {
+                Collider2D playerCol = playerColliders[j];
+                if (playerCol == null || playerCol.isTrigger) continue;
+                Physics2D.IgnoreCollision(enemyCol, playerCol, true);
+            }
+        }
+
+        playerCollisionIgnored = true;
     }
 
     private void ActivateEnemy()
@@ -69,6 +117,7 @@ public class EnemyHealth : HealthSystem
         // Detectar cuando el jugador toca al enemigo
         if (other.CompareTag("Player"))
         {
+            IgnorePlayerCollision();
             isPlayerInContact = true;
             lastContactTime = Time.time;
             playerHealthSystem = other.GetComponent<HealthSystem>();
@@ -106,6 +155,28 @@ public class EnemyHealth : HealthSystem
         Debug.Log("[EnemyHealth] Enemigo derrotado.");
         AudioManager.Instance?.PlayEnemyDeath();
         gameObject.SetActive(false);
+    }
+
+    public void ResetForRoom()
+    {
+        CancelInvoke(nameof(ActivateEnemy));
+        if (rb == null)
+            rb = GetComponent<Rigidbody2D>();
+
+        isActive = true;
+        isPlayerInContact = false;
+        playerHealthSystem = null;
+        lastContactTime = 0f;
+        SetHealth(1f);
+
+        if (rb != null)
+        {
+            rb.bodyType = RigidbodyType2D.Dynamic;
+            rb.gravityScale = 3f;
+            rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+        }
     }
 
     // Draw gizmos para visualizar el radio de daño en el editor

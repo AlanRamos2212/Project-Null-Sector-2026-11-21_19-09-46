@@ -70,6 +70,28 @@ public class WaveManager : MonoBehaviour
         StartNextWave();
     }
 
+    public void MarkCompleted()
+    {
+        started = true;
+        Completed = true;
+        UnsubscribeWave();
+
+        Collider2D trigger = GetComponent<Collider2D>();
+        if (trigger != null)
+            trigger.enabled = false;
+
+        if (waves == null) return;
+        foreach (EnemyWave wave in waves)
+        {
+            if (wave == null || wave.enemies == null) continue;
+            foreach (GameObject enemy in wave.enemies)
+            {
+                if (enemy != null)
+                    enemy.SetActive(false);
+            }
+        }
+    }
+
     private void StartNextWave()
     {
         UnsubscribeWave();

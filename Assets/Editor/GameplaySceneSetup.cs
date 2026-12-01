@@ -167,15 +167,15 @@ public static class GameplaySceneSetup
         hazardTutSo.ApplyModifiedPropertiesWithoutUndo();
 
         // Decoración / props
-        CreateProp("Prop_Diamond_1", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(3.5f, 0.0f, 0f), 6, 10, 0f, true);
-        CreateProp("Prop_Energy_1", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(8.5f, 1.5f, 0f), 6, 0, 25f, true);
-        CreateProp("Prop_Diamond_2", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(13f, 0.5f, 0f), 6, 10, 0f, true);
-        CreateProp("Prop_Shards_1", "Assets/SpaceRunner/Other sprites/RockShards.png", new Vector3(6f, -2.4f, 0f), 1);
-        CreateProp("Prop_Shards_2", "Assets/SpaceRunner/Other sprites/GlassShards.png", new Vector3(15.5f, -2.4f, 0f), 1);
-        CreateProp("Prop_Diamond_3", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(24f, 0.8f, 0f), 6, 10, 0f, true);
-        CreateProp("Prop_Energy_2", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(30f, 1.8f, 0f), 6, 0, 25f, true);
-        CreateProp("Prop_Diamond_4", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(35f, 0.5f, 0f), 6, 10, 0f, true);
-        CreateProp("Prop_Shards_3", "Assets/SpaceRunner/Other sprites/RockShards.png", new Vector3(32f, -2.4f, 0f), 1);
+        CreateProp("Prop_Diamond_1", "Assets/SpaceRunner/Effects/Other sprites/Diamond.png", new Vector3(3.5f, 0.0f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Energy_1", "Assets/SpaceRunner/Effects/Other sprites/EnergyPack.png", new Vector3(8.5f, 1.5f, 0f), 6, 0, 25f, true);
+        CreateProp("Prop_Diamond_2", "Assets/SpaceRunner/Effects/Other sprites/Diamond.png", new Vector3(13f, 0.5f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Shards_1", "Assets/SpaceRunner/Effects/Other sprites/RockShards.png", new Vector3(6f, -2.4f, 0f), 1);
+        CreateProp("Prop_Shards_2", "Assets/SpaceRunner/Effects/Other sprites/GlassShards.png", new Vector3(15.5f, -2.4f, 0f), 1);
+        CreateProp("Prop_Diamond_3", "Assets/SpaceRunner/Effects/Other sprites/Diamond.png", new Vector3(24f, 0.8f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Energy_2", "Assets/SpaceRunner/Effects/Other sprites/EnergyPack.png", new Vector3(30f, 1.8f, 0f), 6, 0, 25f, true);
+        CreateProp("Prop_Diamond_4", "Assets/SpaceRunner/Effects/Other sprites/Diamond.png", new Vector3(35f, 0.5f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Shards_3", "Assets/SpaceRunner/Effects/Other sprites/RockShards.png", new Vector3(32f, -2.4f, 0f), 1);
         CreateKeyFragment(0, "Parkour", new Vector3(18f, 2.1f, 0f));
 
         // Player (SpaceRunner Astronaut)
@@ -310,8 +310,8 @@ public static class GameplaySceneSetup
         cp2Col.isTrigger = true; cp2Col.size = Vector2.one;
         checkpoint2.AddComponent<Checkpoint>();
 
-        CreateProp("Prop_Diamond_5", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(50f, 1.8f, 0f), 6, 10, 0f, true);
-        CreateProp("Prop_Energy_3", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(58f, 0.5f, 0f), 6, 0, 25f, true);
+        CreateProp("Prop_Diamond_5", "Assets/SpaceRunner/Effects/Other sprites/Diamond.png", new Vector3(50f, 1.8f, 0f), 6, 10, 0f, true);
+        CreateProp("Prop_Energy_3", "Assets/SpaceRunner/Effects/Other sprites/EnergyPack.png", new Vector3(58f, 0.5f, 0f), 6, 0, 25f, true);
 
         // EventSystem para UI
         if (Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
@@ -396,6 +396,39 @@ public static class GameplaySceneSetup
 
     private static void CreateProp(string name, string assetPath, Vector3 pos, int sortingOrder, int score = 0, float heal = 0f, bool collectible = false)
     {
+        if (collectible && heal > 0f && score == 0)
+        {
+            GameObject healthPackPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/HealthPack.prefab");
+            if (healthPackPrefab != null)
+            {
+                GameObject medkit = PrefabUtility.InstantiatePrefab(
+                    healthPackPrefab, SceneManager.GetActiveScene()) as GameObject;
+                if (medkit == null)
+                {
+                    Debug.LogError($"Could not instantiate HealthPack prefab for {name}.");
+                    return;
+                }
+
+                Undo.RegisterCreatedObjectUndo(medkit, "Create " + name);
+                medkit.name = name;
+                medkit.transform.position = pos;
+                Pickup pickup = medkit.GetComponent<Pickup>();
+                if (pickup == null)
+                {
+                    Debug.LogError("HealthPack prefab is missing Pickup.");
+                    return;
+                }
+
+                var pickupData = new SerializedObject(pickup);
+                pickupData.FindProperty("scoreValue").intValue = score;
+                pickupData.FindProperty("healAmount").floatValue = heal;
+                pickupData.FindProperty("persistentId").stringValue =
+                    $"{SceneManager.GetActiveScene().name}/{name}";
+                pickupData.ApplyModifiedPropertiesWithoutUndo();
+                return;
+            }
+        }
+
         var s = LoadSprite(assetPath);
         if (s == null) return;
         var go = new GameObject(name);
@@ -421,13 +454,42 @@ public static class GameplaySceneSetup
 
     private static void CreateKeyFragment(int id, string location, Vector3 position)
     {
+        GameObject keyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/KeyFragment.prefab");
+        if (keyPrefab != null)
+        {
+            GameObject instance = PrefabUtility.InstantiatePrefab(
+                keyPrefab, SceneManager.GetActiveScene()) as GameObject;
+            if (instance == null)
+            {
+                Debug.LogError($"Could not instantiate KeyFragment prefab for fragment {id}.");
+                return;
+            }
+
+            Undo.RegisterCreatedObjectUndo(instance, "Create Key Fragment");
+            instance.name = $"KeyFragment_{id}_{location}";
+            instance.transform.position = position;
+            SpriteRenderer keyRenderer = instance.GetComponent<SpriteRenderer>();
+            if (keyRenderer != null)
+                keyRenderer.color = new Color(1f, 0.05f, 0.72f, 1f);
+            KeyFragment key = instance.GetComponent<KeyFragment>();
+            if (key == null)
+            {
+                Debug.LogError("KeyFragment prefab is missing KeyFragment.");
+                return;
+            }
+            var keyData = new SerializedObject(key);
+            keyData.FindProperty("id").intValue = id;
+            keyData.ApplyModifiedPropertiesWithoutUndo();
+            return;
+        }
+
         var go = new GameObject($"KeyFragment_{id}_{location}");
         Undo.RegisterCreatedObjectUndo(go, "Create Key Fragment");
         go.transform.position = position;
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = LoadSprite("Assets/SpaceRunner/Other sprites/Diamond.png");
+        sr.sprite = LoadSprite("Assets/SpaceRunner/Effects/Other sprites/Diamond.png");
         if (sr.sprite == null) sr.sprite = CreateWhiteSprite();
-        sr.color = new Color(0.2f, 0.9f, 1f, 1f);
+        sr.color = new Color(1f, 0.05f, 0.72f, 1f);
         sr.sortingOrder = 7;
         var col = go.AddComponent<BoxCollider2D>();
         col.isTrigger = true;
