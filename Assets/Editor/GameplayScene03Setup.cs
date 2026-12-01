@@ -66,19 +66,13 @@ public static class GameplayScene03Setup
         CreatePlatform("Platform_8", new Vector3(95f, 0.9f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 93, 0, 5, 1);
         CreatePlatform("Platform_9", new Vector3(108f, 0f, 0), new Vector3(5f, 0.6f, 1f), groundLayer, PaintRect, 106, -1, 5, 1);
 
-        var hazard = CreateBox("Hazard_1", new Vector3(33f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
-        var hzCol = hazard.AddComponent<BoxCollider2D>(); hzCol.isTrigger = true; hzCol.size = Vector2.one;
-        var hz = hazard.AddComponent<Hazard>(); var hzSo = new SerializedObject(hz); hzSo.FindProperty("damage").floatValue = 10f; hzSo.FindProperty("damageCooldown").floatValue = 1.25f; hzSo.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardPrefab("Hazard_1", new Vector3(33f, -2.4f, 0), new Vector3(3f, 0.4f, 1f));
         CreateHazardWarning("HazardWarning_1", new Vector3(33f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
-        var hazard2 = CreateBox("Hazard_2", new Vector3(68f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
-        var hz2Col = hazard2.AddComponent<BoxCollider2D>(); hz2Col.isTrigger = true; hz2Col.size = Vector2.one;
-        var hz2 = hazard2.AddComponent<Hazard>(); var hz2So = new SerializedObject(hz2); hz2So.FindProperty("damage").floatValue = 10f; hz2So.FindProperty("damageCooldown").floatValue = 1.25f; hz2So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardPrefab("Hazard_2", new Vector3(68f, -2.4f, 0), new Vector3(3f, 0.4f, 1f));
         CreateHazardWarning("HazardWarning_2", new Vector3(68f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
-        var hazard3 = CreateBox("Hazard_3", new Vector3(96f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f,0.2f,0.05f,1f));
-        var hz3Col = hazard3.AddComponent<BoxCollider2D>(); hz3Col.isTrigger = true; hz3Col.size = Vector2.one;
-        var hz3 = hazard3.AddComponent<Hazard>(); var hz3So = new SerializedObject(hz3); hz3So.FindProperty("damage").floatValue = 10f; hz3So.FindProperty("damageCooldown").floatValue = 1.25f; hz3So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardPrefab("Hazard_3", new Vector3(96f, -2.4f, 0), new Vector3(3f, 0.4f, 1f));
         CreateHazardWarning("HazardWarning_3", new Vector3(96f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
         var arenaDoor = CreateBox("BossArenaPlaceholder", new Vector3(117f, -0.7f, 0f), new Vector3(2f, 4f, 1f), new Color(0.2f, 0.75f, 1f, 0.8f));
@@ -353,32 +347,96 @@ public static class GameplayScene03Setup
 
     private static GameObject CreateEnemy(string name, Vector3 pos, Vector3 wpA, Vector3 wpB, float maxHealth = 80f, float contactDamage = 8f, float detectionRadius = 4.5f, float patrolSpeed = 1.5f, float chaseSpeed = 2.8f)
     {
-        var enemy = new GameObject(name); Undo.RegisterCreatedObjectUndo(enemy, name);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
+        if (prefab == null)
+        {
+            Debug.LogError("[Setup03] Missing Assets/Prefabs/Enemy_Base.prefab; enemy was not created.");
+            return null;
+        }
+
+        var enemy = PrefabUtility.InstantiatePrefab(prefab, SceneManager.GetActiveScene()) as GameObject;
+        if (enemy == null)
+        {
+            Debug.LogError($"[Setup03] Failed to instantiate enemy prefab for '{name}'.");
+            return null;
+        }
+
+        Undo.RegisterCreatedObjectUndo(enemy, "Create " + name);
+        enemy.name = name;
         enemy.transform.position = pos;
-        var sr = enemy.AddComponent<SpriteRenderer>(); var alien = LoadSprite("Assets/SpaceRunner/Alien/Alien_idle.png");
-        if (alien != null) { sr.sprite = alien; sr.color = Color.white; } else { sr.sprite = WhiteSprite(); sr.color = Color.red; }
-        sr.sortingOrder = 5;
-        var rb = enemy.AddComponent<Rigidbody2D>(); rb.gravityScale = 3f; rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-        var trig = enemy.AddComponent<BoxCollider2D>(); trig.size = new Vector2(1f,1.6f); trig.isTrigger = true;
-        var phys = enemy.AddComponent<BoxCollider2D>(); phys.size = new Vector2(0.9f,1.55f); phys.isTrigger = false;
-        var health = enemy.AddComponent<EnemyHealth>();
+        var health = enemy.GetComponent<EnemyHealth>();
+        var ai = enemy.GetComponent<EnemyAI>();
+        if (health == null || ai == null)
+        {
+            Debug.LogError("[Setup03] Enemy_Base must include EnemyHealth and EnemyAI.");
+            Undo.DestroyObjectImmediate(enemy);
+            return null;
+        }
+
         var hSo = new SerializedObject(health);
         hSo.FindProperty("maxHealth").floatValue = maxHealth;
         hSo.FindProperty("contactDamage").floatValue = contactDamage;
         hSo.FindProperty("contactCooldown").floatValue = 1.25f;
         hSo.FindProperty("spawnDelay").floatValue = 0f;
         hSo.ApplyModifiedPropertiesWithoutUndo();
-        var ai = enemy.AddComponent<EnemyAI>();
-        var a = new GameObject("WP_" + name + "_A"); a.transform.position = wpA; var b = new GameObject("WP_" + name + "_B"); b.transform.position = wpB;
-        Undo.RegisterCreatedObjectUndo(a, "WP"); Undo.RegisterCreatedObjectUndo(b, "WP");
+
+        Transform waypointA = enemy.transform.Find("WP_Enemy_Base_A");
+        Transform waypointB = enemy.transform.Find("WP_Enemy_Base_B");
+        if (waypointA == null || waypointB == null)
+        {
+            Debug.LogError("[Setup03] Enemy_Base must include its two waypoint children.");
+            Undo.DestroyObjectImmediate(enemy);
+            return null;
+        }
+        waypointA.position = wpA;
+        waypointB.position = wpB;
+
         var aiSo = new SerializedObject(ai);
         aiSo.FindProperty("detectionRadius").floatValue = detectionRadius;
         aiSo.FindProperty("patrolSpeed").floatValue = patrolSpeed;
         aiSo.FindProperty("chaseSpeed").floatValue = chaseSpeed;
-        var wps = aiSo.FindProperty("waypoints"); wps.arraySize = 2;
-        wps.GetArrayElementAtIndex(0).objectReferenceValue = a.transform; wps.GetArrayElementAtIndex(1).objectReferenceValue = b.transform; aiSo.ApplyModifiedPropertiesWithoutUndo();
+        aiSo.ApplyModifiedPropertiesWithoutUndo();
         enemy.SetActive(false);
         return enemy;
+    }
+
+    private static GameObject CreateHazardPrefab(string name, Vector3 position, Vector3 scale)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Hazard_1.prefab");
+        if (prefab == null)
+        {
+            Debug.LogError("[Setup03] Missing Assets/Prefabs/Hazard_1.prefab.");
+            return null;
+        }
+
+        var hazard = PrefabUtility.InstantiatePrefab(prefab, SceneManager.GetActiveScene()) as GameObject;
+        if (hazard == null)
+        {
+            Debug.LogError($"[Setup03] Failed to instantiate hazard '{name}'.");
+            return null;
+        }
+
+        Undo.RegisterCreatedObjectUndo(hazard, "Create " + name);
+        hazard.name = name;
+        hazard.transform.position = position;
+        hazard.transform.localScale = scale;
+
+        var collider = hazard.GetComponent<BoxCollider2D>();
+        var hazardComponent = hazard.GetComponent<Hazard>();
+        if (collider == null || hazardComponent == null)
+        {
+            Debug.LogError("[Setup03] Hazard_1 must include BoxCollider2D and Hazard.");
+            Undo.DestroyObjectImmediate(hazard);
+            return null;
+        }
+
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        var serializedHazard = new SerializedObject(hazardComponent);
+        serializedHazard.FindProperty("damage").floatValue = 10f;
+        serializedHazard.FindProperty("damageCooldown").floatValue = 1.25f;
+        serializedHazard.ApplyModifiedPropertiesWithoutUndo();
+        return hazard;
     }
 
     private static void CreateKeyFragment(int id, string location, Vector3 position)

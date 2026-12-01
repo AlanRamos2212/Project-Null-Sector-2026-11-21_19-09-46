@@ -672,11 +672,11 @@ public static class GameplayScene04Setup
 
     private static void ConfigureBossWaves(WaveManager manager, GameObject boss, Scene scene)
     {
-        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_B.prefab");
+        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
         if (enemyPrefab == null)
         {
             manager.enabled = false;
-            Debug.LogError("[Setup04] Missing Assets/Prefabs/Enemy_B.prefab; boss wave flow was disabled.");
+            Debug.LogError("[Setup04] Missing Assets/Prefabs/Enemy_Base.prefab; boss wave flow was disabled.");
             return;
         }
 

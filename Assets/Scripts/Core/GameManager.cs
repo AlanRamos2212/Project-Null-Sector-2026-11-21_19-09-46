@@ -59,6 +59,7 @@ public class GameManager : MonoBehaviour
     private bool hasCheckpoint;
     private bool preserveRunStateOnNextLoad;
     private bool resetRunStateOnNextLoad;
+    private bool respawnAtInitialPositionOnNextDeath;
     private SaveData pendingLoadedSaveData;
     public int Reboots => reboots;
 
@@ -132,6 +133,7 @@ public class GameManager : MonoBehaviour
         bool resetRunState = resetRunStateOnNextLoad;
         preserveRunStateOnNextLoad = false;
         resetRunStateOnNextLoad = false;
+        respawnAtInitialPositionOnNextDeath = false;
         if (resetRunState)
         {
             ResetRunState();
@@ -503,11 +505,16 @@ public class GameManager : MonoBehaviour
     /// </summary>
     public void HandlePlayerDeath()
     {
+        Vector2 respawnPosition = respawnAtInitialPositionOnNextDeath || !hasCheckpoint
+            ? initialSpawnPosition
+            : lastCheckpointPosition;
+        respawnAtInitialPositionOnNextDeath = false;
+
         if (reboots > 0)
         {
             reboots--;
             OnRebootsChanged?.Invoke(reboots);
-            playerController?.RespawnAt(hasCheckpoint ? lastCheckpointPosition : initialSpawnPosition);
+            playerController?.RespawnAt(respawnPosition);
             healthSystem?.SetHealth(1f);
             healthSystem?.SetCriticalDebuff(false);
             TransitionToState(GameState.Playing);
@@ -518,6 +525,18 @@ public class GameManager : MonoBehaviour
             OnGameOver?.Invoke();
             TransitionToState(GameState.GameOver);
         }
+    }
+
+    public void HandlePlayerFall()
+    {
+        if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory)
+            return;
+
+        respawnAtInitialPositionOnNextDeath = true;
+        if (healthSystem != null && healthSystem.GetCurrentHealth > 0f)
+            healthSystem.TakeDamage(healthSystem.MaxHealth);
+        else
+            HandlePlayerDeath();
     }
 
     /// <summary>

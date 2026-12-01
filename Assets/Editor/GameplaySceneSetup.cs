@@ -119,25 +119,10 @@ public static class GameplaySceneSetup
         PaintRect(56, -1, 4, 1);
 
         // Hazard (zona de daño)
-        var hazard = CreateSpriteBox("Hazard_Pit", new Vector3(10.5f, -2.4f, 0), new Vector3(2.5f, 0.4f, 1f), new Color(1f, 0.35f, 0.1f, 0.9f));
-        var hazardCol = hazard.AddComponent<BoxCollider2D>();
-        hazardCol.isTrigger = true;
-        hazardCol.size = Vector2.one;
-        var hazardComp = hazard.AddComponent<Hazard>();
-        var hazardSo = new SerializedObject(hazardComp);
-        hazardSo.FindProperty("damage").floatValue = 10f;
-        hazardSo.FindProperty("damageCooldown").floatValue = 1.25f;
-        hazardSo.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardPrefab("Hazard_Pit", new Vector3(10.5f, -2.4f, 0), new Vector3(2.5f, 0.4f, 1f));
         CreateHazardWarning("HazardWarning_Pit_1", new Vector3(10.5f, -2.08f, 0f), new Vector3(2.5f, 0.08f, 1f));
 
-        var hazard2 = CreateSpriteBox("Hazard_Pit_2", new Vector3(27f, -2.4f, 0), new Vector3(3f, 0.4f, 1f), new Color(1f, 0.35f, 0.1f, 0.9f));
-        var hazard2Col = hazard2.AddComponent<BoxCollider2D>();
-        hazard2Col.isTrigger = true; hazard2Col.size = Vector2.one;
-        var hazard2Comp = hazard2.AddComponent<Hazard>();
-        var hazard2So = new SerializedObject(hazard2Comp);
-        hazard2So.FindProperty("damage").floatValue = 10f;
-        hazard2So.FindProperty("damageCooldown").floatValue = 1.25f;
-        hazard2So.ApplyModifiedPropertiesWithoutUndo();
+        CreateHazardPrefab("Hazard_Pit_2", new Vector3(27f, -2.4f, 0), new Vector3(3f, 0.4f, 1f));
         CreateHazardWarning("HazardWarning_Pit_2", new Vector3(27f, -2.08f, 0f), new Vector3(3f, 0.08f, 1f));
 
         // Zona de meta
@@ -462,6 +447,45 @@ public static class GameplaySceneSetup
         go.transform.localScale = scale;
         go.layer = layer;
         go.GetComponent<BoxCollider2D>().size = Vector2.one;
+    }
+
+    private static GameObject CreateHazardPrefab(string name, Vector3 position, Vector3 scale)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Hazard_1.prefab");
+        if (prefab == null)
+        {
+            Debug.LogError("[Setup02] Missing Assets/Prefabs/Hazard_1.prefab.");
+            return null;
+        }
+
+        var hazard = PrefabUtility.InstantiatePrefab(prefab, SceneManager.GetActiveScene()) as GameObject;
+        if (hazard == null)
+        {
+            Debug.LogError($"[Setup02] Failed to instantiate hazard '{name}'.");
+            return null;
+        }
+
+        Undo.RegisterCreatedObjectUndo(hazard, "Create " + name);
+        hazard.name = name;
+        hazard.transform.position = position;
+        hazard.transform.localScale = scale;
+
+        var collider = hazard.GetComponent<BoxCollider2D>();
+        var hazardComponent = hazard.GetComponent<Hazard>();
+        if (collider == null || hazardComponent == null)
+        {
+            Debug.LogError("[Setup02] Hazard_1 must include BoxCollider2D and Hazard.");
+            Undo.DestroyObjectImmediate(hazard);
+            return null;
+        }
+
+        collider.isTrigger = true;
+        collider.size = Vector2.one;
+        var serializedHazard = new SerializedObject(hazardComponent);
+        serializedHazard.FindProperty("damage").floatValue = 10f;
+        serializedHazard.FindProperty("damageCooldown").floatValue = 1.25f;
+        serializedHazard.ApplyModifiedPropertiesWithoutUndo();
+        return hazard;
     }
 
     private static Sprite _whiteSprite;

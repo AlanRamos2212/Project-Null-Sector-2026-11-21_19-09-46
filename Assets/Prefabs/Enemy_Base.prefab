@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3408414166015951931}
   m_Layer: 0
-  m_Name: WP_Enemy_B_A
+  m_Name: WP_Enemy_Base_A
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -47,7 +47,7 @@ GameObject:
   - component: {fileID: 2975064279699441055}
   - component: {fileID: 7591546495274070793}
   m_Layer: 0
-  m_Name: Enemy_B
+  m_Name: Enemy_Base
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -301,7 +301,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3537784112401996387}
   m_Layer: 0
-  m_Name: WP_Enemy_B_B
+  m_Name: WP_Enemy_Base_B
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
