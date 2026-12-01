@@ -21442,6 +21442,9 @@ MonoBehaviour:
   delay: 0.75
   message: Entrando al subnivel secreto...
   triggerVictory: 0
+  requiresSecretKey: 1
+  requiresBossKey: 0
+  lockedMessage: Puerta cerrada. Necesitas la llave secreta.
 --- !u!61 &2005491473
 BoxCollider2D:
   m_ObjectHideFlags: 0

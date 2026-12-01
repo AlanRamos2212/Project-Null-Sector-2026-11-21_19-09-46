@@ -204,6 +204,8 @@ public static class GameplayScene02SecretSetup
         so.FindProperty("delay").floatValue = 0.75f;
         so.FindProperty("message").stringValue = "Entrando al subnivel secreto...";
         so.FindProperty("triggerVictory").boolValue = false;
+        so.FindProperty("requiresSecretKey").boolValue = true;
+        so.FindProperty("lockedMessage").stringValue = "Puerta cerrada. Necesitas la llave secreta.";
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(goal);
     }
