@@ -271,6 +271,19 @@ public static class GameplayScene04Setup
                 Debug.Log("[Setup04] Boss colliders set to trigger");
             }
 
+            var explosionFramesProp = bossSo.FindProperty("explosionFrames");
+            if (explosionFramesProp != null && explosionFramesProp.arraySize == 0)
+            {
+                explosionFramesProp.arraySize = 12;
+                for (int i = 0; i < 12; i++)
+                {
+                    string framePath = $"Assets/Robot Shooting Game/Explosion/explosion{i + 1}.png";
+                    explosionFramesProp.GetArrayElementAtIndex(i).objectReferenceValue = LoadSprite(framePath);
+                }
+                changed = true;
+                Debug.Log("[Setup04] Boss explosion frames assigned");
+            }
+
             if (changed)
             {
                 bossSo.ApplyModifiedPropertiesWithoutUndo();
@@ -344,8 +357,89 @@ public static class GameplayScene04Setup
             }
         }
 
+        bool damageVignetteChanged = false;
+        GameObject damageVignetteGO = null;
+        CanvasGroup damageVignetteGroupRef = null;
+        if (hudCanvas != null)
+        {
+            var dvExisting = hudCanvas.transform.Find("DamageVignette");
+            if (dvExisting == null)
+            {
+                damageVignetteGO = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+                Undo.RegisterCreatedObjectUndo(damageVignetteGO, "Create DamageVignette");
+                damageVignetteGO.transform.SetParent(hudCanvas.transform, false);
+                var dvImg = damageVignetteGO.GetComponent<Image>();
+                dvImg.color = new Color(0.8f, 0.05f, 0.05f, 1f);
+                dvImg.raycastTarget = false;
+                var dvRt = damageVignetteGO.GetComponent<RectTransform>();
+                dvRt.anchorMin = Vector2.zero; dvRt.anchorMax = Vector2.one; dvRt.offsetMin = Vector2.zero; dvRt.offsetMax = Vector2.zero;
+                var dvCg = damageVignetteGO.GetComponent<CanvasGroup>();
+                dvCg.alpha = 0f; dvCg.blocksRaycasts = false; dvCg.interactable = false;
+                damageVignetteGroupRef = dvCg;
+                // Place before ScreenDim if exists
+                var sd = hudCanvas.transform.Find("ScreenDim");
+                if (sd != null) damageVignetteGO.transform.SetSiblingIndex(sd.GetSiblingIndex());
+                else damageVignetteGO.transform.SetAsLastSibling();
+                damageVignetteChanged = true;
+            }
+            else
+            {
+                damageVignetteGO = dvExisting.gameObject;
+                damageVignetteGroupRef = damageVignetteGO.GetComponent<CanvasGroup>();
+            }
+        }
+
+        GameObject reticleGO = null;
+        if (hudCanvas != null)
+        {
+            var rExisting = hudCanvas.transform.Find("Reticle");
+            if (rExisting == null)
+            {
+                reticleGO = new GameObject("Reticle", typeof(RectTransform), typeof(Image));
+                Undo.RegisterCreatedObjectUndo(reticleGO, "Create Reticle");
+                reticleGO.transform.SetParent(hudCanvas.transform, false);
+                var rImg = reticleGO.GetComponent<Image>();
+                rImg.color = new Color(0.9f, 1f, 0.95f, 0.85f);
+                rImg.raycastTarget = false;
+                var rRt = reticleGO.GetComponent<RectTransform>();
+                rRt.anchorMin = new Vector2(0.5f, 0.5f); rRt.anchorMax = new Vector2(0.5f, 0.5f);
+                rRt.pivot = new Vector2(0.5f, 0.5f); rRt.anchoredPosition = Vector2.zero; rRt.sizeDelta = new Vector2(24f, 24f);
+                damageVignetteChanged = true;
+            }
+            else
+            {
+                reticleGO = rExisting.gameObject;
+            }
+        }
+
+        if (uiManager != null)
+        {
+            var uiSo2 = new SerializedObject(uiManager);
+            var dvGroupProp = uiSo2.FindProperty("damageVignetteGroup");
+            var reticleProp = uiSo2.FindProperty("reticle");
+            bool uiChanged2 = false;
+            if (dvGroupProp != null && dvGroupProp.objectReferenceValue == null && damageVignetteGroupRef != null)
+            {
+                dvGroupProp.objectReferenceValue = damageVignetteGroupRef;
+                uiChanged2 = true;
+            }
+            if (reticleProp != null && reticleProp.objectReferenceValue == null && reticleGO != null)
+            {
+                reticleProp.objectReferenceValue = reticleGO;
+                uiChanged2 = true;
+            }
+            if (uiChanged2)
+            {
+                uiSo2.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(uiManager);
+                damageVignetteChanged = true;
+            }
+        }
+
         if (screenDimChanged)
             Debug.Log("[Setup04] Screen dim wired");
+        if (damageVignetteChanged)
+            Debug.Log("[Setup04] Damage vignette/reticle wired");
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -605,6 +699,16 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("playerTarget").objectReferenceValue = player;
         bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
+        var explosionFramesProp = bcSo.FindProperty("explosionFrames");
+        if (explosionFramesProp != null)
+        {
+            explosionFramesProp.arraySize = 12;
+            for (int i = 0; i < 12; i++)
+            {
+                string framePath = $"Assets/Robot Shooting Game/Explosion/explosion{i + 1}.png";
+                explosionFramesProp.GetArrayElementAtIndex(i).objectReferenceValue = LoadSprite(framePath);
+            }
+        }
         bcSo.ApplyModifiedPropertiesWithoutUndo();
 
         boss.SetActive(false); // activated by trigger
@@ -813,6 +917,25 @@ public static class GameplayScene04Setup
         var gameOverPanel = CreateEndPanel(canvasGO.transform, "GameOverPanel", "SISTEMA INACTIVO\nReinicios agotados", font, new Color(0.32f, 0.06f, 0.08f, 0.9f));
         var victoryPanel = CreateEndPanel(canvasGO.transform, "VictoryPanel", "GOLEM NEUTRALIZADO\nSector asegurado", font, new Color(0.03f, 0.22f, 0.2f, 0.9f));
 
+        var damageVignetteGO = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        damageVignetteGO.transform.SetParent(canvasGO.transform, false);
+        var damageVignetteImage = damageVignetteGO.GetComponent<Image>();
+        damageVignetteImage.color = new Color(0.8f, 0.05f, 0.05f, 1f);
+        damageVignetteImage.raycastTarget = false;
+        var damageVignetteRt = damageVignetteGO.GetComponent<RectTransform>();
+        damageVignetteRt.anchorMin = Vector2.zero; damageVignetteRt.anchorMax = Vector2.one; damageVignetteRt.offsetMin = Vector2.zero; damageVignetteRt.offsetMax = Vector2.zero;
+        var damageVignetteGroup = damageVignetteGO.GetComponent<CanvasGroup>();
+        damageVignetteGroup.alpha = 0f; damageVignetteGroup.blocksRaycasts = false; damageVignetteGroup.interactable = false;
+
+        var reticleGO = new GameObject("Reticle", typeof(RectTransform), typeof(Image));
+        reticleGO.transform.SetParent(canvasGO.transform, false);
+        var reticleImage = reticleGO.GetComponent<Image>();
+        reticleImage.color = new Color(0.9f, 1f, 0.95f, 0.85f);
+        reticleImage.raycastTarget = false;
+        var reticleRt = reticleGO.GetComponent<RectTransform>();
+        reticleRt.anchorMin = new Vector2(0.5f, 0.5f); reticleRt.anchorMax = new Vector2(0.5f, 0.5f);
+        reticleRt.pivot = new Vector2(0.5f, 0.5f); reticleRt.anchoredPosition = Vector2.zero; reticleRt.sizeDelta = new Vector2(24f, 24f);
+
         var screenDimGO = new GameObject("ScreenDim", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
         screenDimGO.transform.SetParent(canvasGO.transform, false);
         var screenDimImage = screenDimGO.GetComponent<Image>();
@@ -833,6 +956,8 @@ public static class GameplayScene04Setup
         uiSo.FindProperty("victoryPanel").objectReferenceValue = victoryPanel;
         uiSo.FindProperty("screenDimGroup").objectReferenceValue = screenDimGroup;
         uiSo.FindProperty("screenDimImage").objectReferenceValue = screenDimImage;
+        uiSo.FindProperty("damageVignetteGroup").objectReferenceValue = damageVignetteGroup;
+        uiSo.FindProperty("reticle").objectReferenceValue = reticleGO;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 

@@ -56,6 +56,14 @@ public class UIManager : MonoBehaviour
     [SerializeField] private CanvasGroup screenDimGroup;
     [SerializeField] private Image screenDimImage;
 
+    [Header("Damage FX")]
+    [SerializeField] private CanvasGroup damageVignetteGroup;
+    [SerializeField, Range(0f, 1f)] private float damageFlashAlpha = 0.35f;
+    [SerializeField, Min(0f)] private float damageFlashDuration = 0.25f;
+
+    [Header("Reticle")]
+    [SerializeField] private GameObject reticle;
+
     // Referencias a sistemas externos (asignadas por GameManager o FindObjectOfType)
     private HealthSystem healthSystem;
     private GameManager gameManager;
@@ -68,6 +76,8 @@ public class UIManager : MonoBehaviour
     private Coroutine panelPresentationRoutine;
     private GameObject presentedEndPanel;
     private Coroutine screenDimRoutine;
+    private Coroutine damageFlashRoutine;
+    private float lastKnownHealthPct = 1f;
 
     // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
     public Transform CinemachineTarget { get; set; }
@@ -133,6 +143,12 @@ public class UIManager : MonoBehaviour
             screenDimGroup.blocksRaycasts = false;
             screenDimGroup.gameObject.SetActive(true);
         }
+
+        if (damageVignetteGroup != null)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageVignetteGroup.blocksRaycasts = false;
+        }
     }
 
     private void Start()
@@ -180,6 +196,10 @@ public class UIManager : MonoBehaviour
     public void UpdateHealthUI(float percentage)
     {
         float pct = Mathf.Clamp01(percentage);
+        if (pct < lastKnownHealthPct - 0.0001f)
+            PlayDamageFlash();
+        lastKnownHealthPct = pct;
+
         Image fill = healthBarFill != null ? healthBarFill : healthBarImage;
         if (fill != null)
         {
@@ -555,6 +575,65 @@ public class UIManager : MonoBehaviour
             // Por ahora, solo registramos en consola.
             // Debug.Log($"[UIManager] Efecto CRT {(isCritical ? "activado" : "desactivado")}");
         }
+    }
+
+    public void PlayDamageFlash()
+    {
+        if (damageVignetteGroup == null) return;
+        if (damageFlashRoutine != null)
+        {
+            StopCoroutine(damageFlashRoutine);
+            damageFlashRoutine = null;
+        }
+
+        if (!isActiveAndEnabled)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageVignetteGroup.blocksRaycasts = false;
+            return;
+        }
+
+        damageVignetteGroup.blocksRaycasts = false;
+        damageFlashRoutine = StartCoroutine(DamageFlashRoutine());
+    }
+
+    public void SetReticleVisible(bool visible)
+    {
+        if (reticle != null)
+            reticle.SetActive(visible);
+    }
+
+    private IEnumerator DamageFlashRoutine()
+    {
+        float duration = Mathf.Max(0f, damageFlashDuration);
+        damageVignetteGroup.alpha = Mathf.Clamp01(damageFlashAlpha);
+
+        if (duration <= 0f)
+        {
+            damageVignetteGroup.alpha = 0f;
+            damageFlashRoutine = null;
+            yield break;
+        }
+
+        float t = 0f;
+        float startAlpha = damageVignetteGroup.alpha;
+        while (t < duration)
+        {
+            if (damageVignetteGroup == null)
+            {
+                damageFlashRoutine = null;
+                yield break;
+            }
+
+            t += Time.unscaledDeltaTime;
+            damageVignetteGroup.alpha = Mathf.Lerp(startAlpha, 0f, Mathf.Clamp01(t / duration));
+            yield return null;
+        }
+
+        if (damageVignetteGroup != null)
+            damageVignetteGroup.alpha = 0f;
+
+        damageFlashRoutine = null;
     }
 
     public void SetScreenDim(float alpha)

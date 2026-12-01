@@ -157,6 +157,28 @@ public static class GameplayScene03Setup
         Debug.Log("[Setup] 03_SubnivelesCorp creada.");
     }
 
+    [MenuItem("Tools/Setup Gameplay Scene 03/Polish Enemies")]
+    public static void PolishEnemies()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        Scene scene = OpenScene03();
+
+        var enemies = CollectScene03Enemies(scene);
+        int polished = 0;
+        foreach (var enemy in enemies)
+        {
+            if (enemy == null) continue;
+            PolishEnemy(enemy);
+            polished++;
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[Setup03] PolishEnemies complete. enemies={polished}");
+    }
+
     private static void CreatePlatform(string name, Vector3 pos, Vector3 scale, int layer, System.Action<int,int,int,int> paint, int x, int y, int w, int h)
     {
         var go = new GameObject(name, typeof(BoxCollider2D)); Undo.RegisterCreatedObjectUndo(go, name);
@@ -446,10 +468,31 @@ public static class GameplayScene03Setup
         voice.horizontalOverflow = HorizontalWrapMode.Wrap; voice.verticalOverflow = VerticalWrapMode.Overflow;
         var voiceRt = voice.rectTransform; voiceRt.anchorMin = Vector2.zero; voiceRt.anchorMax = Vector2.one; voiceRt.offsetMin = new Vector2(14f, 10f); voiceRt.offsetMax = new Vector2(-14f, -10f);
 
+        var damageVignetteGO = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        damageVignetteGO.transform.SetParent(canvasGO.transform, false);
+        var damageVignetteImage = damageVignetteGO.GetComponent<Image>();
+        damageVignetteImage.color = new Color(0.8f, 0.05f, 0.05f, 1f);
+        damageVignetteImage.raycastTarget = false;
+        var damageVignetteRt = damageVignetteGO.GetComponent<RectTransform>();
+        damageVignetteRt.anchorMin = Vector2.zero; damageVignetteRt.anchorMax = Vector2.one; damageVignetteRt.offsetMin = Vector2.zero; damageVignetteRt.offsetMax = Vector2.zero;
+        var damageVignetteGroup = damageVignetteGO.GetComponent<CanvasGroup>();
+        damageVignetteGroup.alpha = 0f; damageVignetteGroup.blocksRaycasts = false; damageVignetteGroup.interactable = false;
+
+        var reticleGO = new GameObject("Reticle", typeof(RectTransform), typeof(Image));
+        reticleGO.transform.SetParent(canvasGO.transform, false);
+        var reticleImage = reticleGO.GetComponent<Image>();
+        reticleImage.color = new Color(0.9f, 1f, 0.95f, 0.85f);
+        reticleImage.raycastTarget = false;
+        var reticleRt = reticleGO.GetComponent<RectTransform>();
+        reticleRt.anchorMin = new Vector2(0.5f, 0.5f); reticleRt.anchorMax = new Vector2(0.5f, 0.5f);
+        reticleRt.pivot = new Vector2(0.5f, 0.5f); reticleRt.anchoredPosition = Vector2.zero; reticleRt.sizeDelta = new Vector2(24f, 24f);
+
         var ui = canvasGO.AddComponent<UIManager>(); var uiSo = new SerializedObject(ui);
         uiSo.FindProperty("healthBarImage").objectReferenceValue = fillImg; uiSo.FindProperty("healthBarFill").objectReferenceValue = fillImg;
         uiSo.FindProperty("healthText").objectReferenceValue = hp; uiSo.FindProperty("scoreText").objectReferenceValue = score; uiSo.FindProperty("rebootsText").objectReferenceValue = reboots; uiSo.FindProperty("weaponText").objectReferenceValue = weapon; uiSo.FindProperty("tutorialText").objectReferenceValue = tut;
         uiSo.FindProperty("voiceText").objectReferenceValue = voice; uiSo.FindProperty("voiceCanvasGroup").objectReferenceValue = voiceCg;
+        uiSo.FindProperty("damageVignetteGroup").objectReferenceValue = damageVignetteGroup;
+        uiSo.FindProperty("reticle").objectReferenceValue = reticleGO;
         uiSo.ApplyModifiedPropertiesWithoutUndo();
     }
 
@@ -505,6 +548,224 @@ public static class GameplayScene03Setup
             if (go == null || go.scene != scene || !IsGeneratedObjectName(go.name)) continue;
             Undo.DestroyObjectImmediate(go);
         }
+    }
+
+    private static Scene OpenScene03()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (!scene.path.EndsWith("03_SubnivelesCorp.unity"))
+        {
+            if (System.IO.File.Exists(ScenePath))
+                scene = EditorSceneManager.OpenScene(ScenePath);
+            else
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        }
+
+        return scene;
+    }
+
+    private static System.Collections.Generic.List<GameObject> CollectScene03Enemies(Scene scene)
+    {
+        var results = new System.Collections.Generic.List<GameObject>();
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+        {
+            if (go == null || go.scene != scene) continue;
+            bool isEnemy = go.name.StartsWith("Enemy_") || go.GetComponent<EnemyHealth>() != null || go.GetComponent<EnemyAI>() != null;
+            if (!isEnemy) continue;
+            results.Add(go);
+        }
+
+        return results;
+    }
+
+    private static void PolishEnemy(GameObject enemy)
+    {
+        EnsureEnemyAnimator(enemy);
+        ConfigureEnemyAI(enemy);
+        EnsureAttackParticles(enemy);
+    }
+
+    private static void EnsureEnemyAnimator(GameObject enemy)
+    {
+        var animator = enemy.GetComponent<SimpleSpriteAnimator>();
+        if (animator == null)
+            animator = Undo.AddComponent<SimpleSpriteAnimator>(enemy);
+
+        Sprite[] frames = ResolveEnemyFrames(enemy);
+        if (frames == null || frames.Length == 0)
+            return;
+
+        var so = new SerializedObject(animator);
+        var framesProp = so.FindProperty("frames");
+        framesProp.arraySize = frames.Length;
+        for (int i = 0; i < frames.Length; i++)
+            framesProp.GetArrayElementAtIndex(i).objectReferenceValue = frames[i];
+
+        SetFloatIfExists(so, "framesPerSecond", 8f);
+        SetBoolIfExists(so, "loop", true);
+        SetBoolIfExists(so, "playOnAwake", true);
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static Sprite[] ResolveEnemyFrames(GameObject enemy)
+    {
+        string name = enemy != null ? enemy.name : string.Empty;
+        string upperName = name.ToUpperInvariant();
+        var sr = enemy != null ? enemy.GetComponent<SpriteRenderer>() : null;
+        string spriteName = sr != null && sr.sprite != null ? sr.sprite.name.ToUpperInvariant() : string.Empty;
+
+        bool isB = upperName.Contains("B") || spriteName.Contains("EA6");
+        bool isC = upperName.Contains("C") || spriteName.Contains("EA3");
+
+        if (isB)
+            return LoadEnemyFrames(new[] { "EA6 1.png", "EA6 2.png", "EA6 3.png", "EA6 4.png" });
+
+        if (isC)
+            return LoadEnemyFrames(new[] { "EA3.PNG", "EA3 1.PNG", "EA3 2.PNG", "EA3 3.PNG", "EA3 4.PNG" });
+
+        if (spriteName.Contains("EA6"))
+            return LoadEnemyFrames(new[] { "EA6 1.png", "EA6 2.png", "EA6 3.png", "EA6 4.png" });
+        if (spriteName.Contains("EA3"))
+            return LoadEnemyFrames(new[] { "EA3.PNG", "EA3 1.PNG", "EA3 2.PNG", "EA3 3.PNG", "EA3 4.PNG" });
+
+        return System.Array.Empty<Sprite>();
+    }
+
+    private static Sprite[] LoadEnemyFrames(string[] fileNames)
+    {
+        var list = new System.Collections.Generic.List<Sprite>();
+        foreach (string fileName in fileNames)
+        {
+            if (string.IsNullOrEmpty(fileName)) continue;
+            string path = "Assets/Robot Shooting Game/Enemies/" + fileName;
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite != null)
+                list.Add(sprite);
+        }
+
+        return list.ToArray();
+    }
+
+    private static void ConfigureEnemyAI(GameObject enemy)
+    {
+        var ai = enemy.GetComponent<EnemyAI>();
+        if (ai == null) return;
+
+        var so = new SerializedObject(ai);
+        SetBoolIfExists(so, "canAttack", true);
+
+        var attackRange = so.FindProperty("attackRange");
+        if (attackRange != null && attackRange.floatValue < 6f)
+            attackRange.floatValue = 6.5f;
+
+        SetFloatIfExists(so, "attackCooldown", 1.8f);
+        SetFloatIfExists(so, "projectileDamage", 8f);
+        SetFloatIfExists(so, "projectileSpeed", 7f);
+
+        var detectionRadius = so.FindProperty("detectionRadius");
+        if (detectionRadius != null && detectionRadius.floatValue < 7f)
+            detectionRadius.floatValue = 7f;
+
+        var chaseSpeed = so.FindProperty("chaseSpeed");
+        if (chaseSpeed != null && chaseSpeed.floatValue < 3.5f)
+            chaseSpeed.floatValue = 3.5f;
+
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void EnsureAttackParticles(GameObject enemy)
+    {
+        Transform existing = enemy.transform.Find("AttackParticles");
+        GameObject particlesGO;
+        if (existing != null)
+        {
+            particlesGO = existing.gameObject;
+        }
+        else
+        {
+            particlesGO = new GameObject("AttackParticles");
+            Undo.RegisterCreatedObjectUndo(particlesGO, "Create AttackParticles");
+            particlesGO.transform.SetParent(enemy.transform, false);
+            particlesGO.transform.localPosition = Vector3.zero;
+        }
+
+        var ps = particlesGO.GetComponent<ParticleSystem>();
+        if (ps == null)
+            ps = Undo.AddComponent<ParticleSystem>(particlesGO);
+
+        ConfigureAttackParticleSystem(ps);
+
+        var damage = particlesGO.GetComponent<ParticleContactDamage>();
+        if (damage == null)
+            damage = Undo.AddComponent<ParticleContactDamage>(particlesGO);
+
+        var damageSo = new SerializedObject(damage);
+        SetFloatIfExists(damageSo, "damage", 8f);
+        SetFloatIfExists(damageSo, "hitCooldown", 0.25f);
+        damageSo.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void ConfigureAttackParticleSystem(ParticleSystem ps)
+    {
+        if (ps == null) return;
+
+        var main = ps.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.startSpeed = 5f;
+        main.startLifetime = 0.6f;
+        main.startSize = 0.12f;
+        main.startColor = new Color(1f, 0.45f, 0.1f, 1f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 32;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)6) });
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 15f;
+        shape.radius = 0.05f;
+
+        var collision = ps.collision;
+        collision.enabled = true;
+        collision.type = ParticleSystemCollisionType.World;
+        collision.mode = ParticleSystemCollisionMode.Collision2D;
+        collision.collidesWith = ~0;
+        collision.sendCollisionMessages = true;
+        collision.dampen = 0.5f;
+        collision.bounce = 0f;
+        collision.lifetimeLoss = 1f;
+
+        var renderer = ps.GetComponent<ParticleSystemRenderer>();
+        if (renderer != null)
+        {
+            renderer.sortingOrder = 20;
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+            if (shader != null && (renderer.sharedMaterial == null || renderer.sharedMaterial.shader != shader))
+                renderer.material = new Material(shader);
+        }
+
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+    }
+
+    private static void SetFloatIfExists(SerializedObject so, string propertyName, float value)
+    {
+        var prop = so.FindProperty(propertyName);
+        if (prop != null)
+            prop.floatValue = value;
+    }
+
+    private static void SetBoolIfExists(SerializedObject so, string propertyName, bool value)
+    {
+        var prop = so.FindProperty(propertyName);
+        if (prop != null)
+            prop.boolValue = value;
     }
 
     private static bool IsGeneratedObjectName(string objectName)

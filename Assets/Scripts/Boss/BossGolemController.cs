@@ -84,6 +84,10 @@ public sealed class BossGolemController : MonoBehaviour
     [Header("Rewards")]
     [SerializeField, Min(0)] private int scoreReward = 1000;
 
+    [Header("FX Explosion")]
+    [SerializeField] private Sprite[] explosionFrames;
+    [SerializeField, Min(0.01f)] private float explosionFps = 18f;
+
     public event Action<float> OnBossHealthChanged;
     public event Action OnBossDefeated;
 
@@ -622,6 +626,23 @@ public sealed class BossGolemController : MonoBehaviour
         UnityEngine.Object.Destroy(muzzle, 0.5f);
     }
 
+    private void SpawnSpriteExplosion(Vector3 position, float scale = 1f)
+    {
+        if (explosionFrames == null || explosionFrames.Length == 0)
+            return;
+
+        var fx = new GameObject("BossExplosionFX");
+        fx.transform.position = position;
+        fx.transform.localScale = Vector3.one * scale;
+
+        var sr = fx.AddComponent<SpriteRenderer>();
+        sr.sortingOrder = 40;
+        sr.sprite = explosionFrames[0];
+
+        var animatorFx = fx.AddComponent<SimpleSpriteFx>();
+        animatorFx.Init(explosionFrames, explosionFps);
+    }
+
     private float GetTimeAggressionMultiplier()
     {
         return Mathf.Lerp(1f, maxTimeAggressionMultiplier, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
@@ -857,6 +878,8 @@ public sealed class BossGolemController : MonoBehaviour
         AudioManager.Instance?.PlayEnemyDeath();
         SpawnImpact(transform.position, new Color(1f, 0.52f, 0.12f, 1f), 2.2f);
         SpawnImpact(transform.position + Vector3.up * 0.5f, new Color(1f, 0.6f, 0.1f, 1f), 1.4f);
+        SpawnSpriteExplosion(transform.position, 4f);
+        SpawnSpriteExplosion(transform.position + Vector3.up * 0.5f, 2.5f);
         cameraFollow?.Shake(victoryShakeDuration, victoryShakeIntensity);
         if (playerController == null) CachePlayerComponents();
         playerController?.EnableInput(false);
