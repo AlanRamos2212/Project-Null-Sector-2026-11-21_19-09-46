@@ -20,13 +20,16 @@ public sealed class BossGolemController : MonoBehaviour
     private enum AttackPattern
     {
         Melee,
-        Laser
+        Laser,
+        GroundSweep
     }
 
     [Header("References")]
     [SerializeField] private Animator animator;
     [SerializeField] private HealthSystem healthSystem;
     [SerializeField] private Transform playerTarget;
+    [Tooltip("Puerta de salida iluminada que se abre al derrotar al jefe.")]
+    [SerializeField] private BossGate exitGate;
 
     [Header("State timing")]
     [SerializeField, Min(0f)] private float appearFallbackDuration = 1.5f;
@@ -46,6 +49,12 @@ public sealed class BossGolemController : MonoBehaviour
     [SerializeField, Min(0f)] private float laserBeamDuration = 0.9f;
     [SerializeField, Min(1f)] private float laserRange = 25f;
     [SerializeField, Min(0.1f)] private float laserThickness = 0.75f;
+    [Header("Barrido de brazo (saltable)")]
+    [SerializeField, Min(0f)] private float sweepDamage = 20f;
+    [SerializeField, Min(0.5f)] private float sweepRange = 14f;
+    [SerializeField, Min(0.1f)] private float sweepDuration = 0.7f;
+    [Tooltip("Altura máxima sobre el suelo a la que golpea el barrido; saltar por encima lo esquiva.")]
+    [SerializeField, Min(0.2f)] private float sweepHeight = 1.4f;
     [SerializeField, Range(0.1f, 0.9f)] private float phaseTwoHealthThreshold = 0.5f;
     [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.75f;
 
@@ -104,6 +113,7 @@ public sealed class BossGolemController : MonoBehaviour
     private bool phaseTwo;
     private float lastHealthPercentage = 1f;
     private Coroutine damageFlashRoutine;
+    private bool sweepNextRanged;
     private static readonly int AppearState = Animator.StringToHash("Appear");
     private static readonly int IdleState = Animator.StringToHash("Idle");
     private static readonly int TelegraphState = Animator.StringToHash("Glow");
@@ -111,6 +121,7 @@ public sealed class BossGolemController : MonoBehaviour
     private static readonly int MeleeState = Animator.StringToHash("Melee");
     private static readonly int LaserCastState = Animator.StringToHash("LaserCast");
     private static readonly int LaserBeamState = Animator.StringToHash("LaserBeam");
+    private static readonly int ArmGlowState = Animator.StringToHash("ArmGlow");
 
     private void Awake()
     {
@@ -283,7 +294,16 @@ public sealed class BossGolemController : MonoBehaviour
         lockedTargetPosition = playerTarget.position;
         AudioManager.Instance?.PlayBossWarning();
         float distanceX = Mathf.Abs(lockedTargetPosition.x - transform.position.x);
-        currentAttack = distanceX <= GetMeleeAttackRange() ? AttackPattern.Melee : AttackPattern.Laser;
+        if (distanceX <= GetMeleeAttackRange())
+        {
+            currentAttack = AttackPattern.Melee;
+        }
+        else
+        {
+            // A distancia alterna láser y barrido de brazo (saltable).
+            currentAttack = sweepNextRanged ? AttackPattern.GroundSweep : AttackPattern.Laser;
+            sweepNextRanged = !sweepNextRanged;
+        }
         attackDirection = Mathf.Sign(lockedTargetPosition.x - transform.position.x);
         if (Mathf.Approximately(attackDirection, 0f)) attackDirection = 1f;
         if (spriteRenderer != null) spriteRenderer.flipX = attackDirection < 0f;
@@ -307,6 +327,10 @@ public sealed class BossGolemController : MonoBehaviour
             if (animator != null) animator.Play(MeleeState, 0, 0f);
             AudioManager.Instance?.PlayHit();
         }
+        else if (currentAttack == AttackPattern.GroundSweep)
+        {
+            if (animator != null) animator.Play(ArmGlowState, 0, 0f);
+        }
         else if (animator != null)
         {
             animator.Play(LaserCastState, 0, 0f);
@@ -327,6 +351,12 @@ public sealed class BossGolemController : MonoBehaviour
 
             if (stateTimer >= meleeAttackDuration)
                 EnterState(BossState.Recover, IdleState);
+            return;
+        }
+
+        if (currentAttack == AttackPattern.GroundSweep)
+        {
+            UpdateGroundSweep();
             return;
         }
 
@@ -371,6 +401,71 @@ public sealed class BossGolemController : MonoBehaviour
         cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
         float damageScale = (phaseTwo ? 1.2f : 1f) * Mathf.Lerp(1f, 1.15f, Mathf.Clamp01(fightTimer / Mathf.Max(0.01f, maxAggressionTime)));
         DamagePlayer(meleeDamage * damageScale);
+    }
+
+    private void UpdateGroundSweep()
+    {
+        float duration = GetSweepDuration();
+        float progress = Mathf.Clamp01(stateTimer / duration);
+        float originX = GetAttackOriginX();
+        float frontX = originX + attackDirection * sweepRange * progress;
+        UpdateSweepProgressLine(originX, frontX);
+
+        if (!attackApplied && playerTarget != null)
+        {
+            float playerX = playerTarget.position.x;
+            bool withinSweep = attackDirection > 0f
+                ? playerX >= originX - 0.25f && playerX <= frontX + 0.25f
+                : playerX <= originX + 0.25f && playerX >= frontX - 0.25f;
+            float playerFeetY = playerCollider != null ? playerCollider.bounds.min.y : playerTarget.position.y - 0.85f;
+            bool jumpableMiss = playerFeetY > GetSweepFloorY() + sweepHeight;
+
+            if (withinSweep && !jumpableMiss)
+            {
+                ApplyGroundSweepHit();
+                attackApplied = true;
+            }
+        }
+
+        if (stateTimer >= duration)
+        {
+            SetTelegraphVisible(false);
+            EnterState(BossState.Recover, IdleState);
+        }
+    }
+
+    private void ApplyGroundSweepHit()
+    {
+        if (playerTarget == null) return;
+
+        SpawnImpact(playerTarget.position, new Color(1f, 0.55f, 0.1f, 1f), 1f);
+        AudioManager.Instance?.PlayHit();
+        AudioManager.Instance?.PlayPlayerHurt();
+        cameraFollow?.Shake(attackShakeDuration, attackShakeIntensity);
+        DamagePlayer(sweepDamage * (phaseTwo ? 1.2f : 1f));
+    }
+
+    private void UpdateSweepProgressLine(float originX, float frontX)
+    {
+        if (attackTelegraph == null) return;
+
+        float laneY = GetSweepFloorY() + 0.3f;
+        attackTelegraph.startWidth = 0.9f;
+        attackTelegraph.endWidth = 0.9f;
+        attackTelegraph.startColor = new Color(1f, 0.35f, 0.06f, 0.95f);
+        attackTelegraph.endColor = new Color(1f, 0.8f, 0.2f, 0.95f);
+        attackTelegraph.SetPosition(0, new Vector3(originX, laneY, transform.position.z - 0.1f));
+        attackTelegraph.SetPosition(1, new Vector3(frontX, laneY + 0.4f, transform.position.z - 0.1f));
+    }
+
+    private float GetSweepDuration()
+    {
+        return sweepDuration * (phaseTwo ? phaseTwoTimingMultiplier : 1f);
+    }
+
+    private float GetSweepFloorY()
+    {
+        return spriteRenderer != null ? spriteRenderer.bounds.min.y : transform.position.y - 1.75f;
     }
 
     private void ApplyLaserAttack()
@@ -592,6 +687,16 @@ public sealed class BossGolemController : MonoBehaviour
             attackTelegraph.startColor = new Color(1f, 0.68f, 0.12f, 0.75f);
             attackTelegraph.endColor = new Color(1f, 0.18f, 0.08f, 0.9f);
         }
+        else if (currentAttack == AttackPattern.GroundSweep)
+        {
+            float laneY = GetSweepFloorY() + 0.3f;
+            start = new Vector3(originX, laneY, transform.position.z - 0.1f);
+            end = new Vector3(originX + attackDirection * sweepRange, laneY, transform.position.z - 0.1f);
+            attackTelegraph.startWidth = 0.55f;
+            attackTelegraph.endWidth = 0.55f;
+            attackTelegraph.startColor = new Color(1f, 0.62f, 0.1f, 0.8f);
+            attackTelegraph.endColor = new Color(1f, 0.25f, 0.05f, 0.9f);
+        }
         else
         {
             float beamY = lockedTargetPosition.y;
@@ -747,6 +852,7 @@ public sealed class BossGolemController : MonoBehaviour
 
         SetTelegraphVisible(false);
 
+        exitGate?.Open();
         OnBossDefeated?.Invoke();
         AudioManager.Instance?.PlayBossRoar();
         AudioManager.Instance?.PlayEnemyDeath();

@@ -57,6 +57,7 @@ public class GameManager : MonoBehaviour
     private Vector2 lastCheckpointPosition;
     private Vector2 initialSpawnPosition;
     private bool hasCheckpoint;
+    private bool preserveRunStateOnNextLoad;
     public int Reboots => reboots;
 
     private void Awake()
@@ -125,11 +126,14 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1f;
 
-        // Reset run state on fresh level load so retries never start stuck.
-        reboots = maxReboots;
-        OnRebootsChanged?.Invoke(reboots);
-        score = 0;
-        OnScoreChanged?.Invoke(score);
+        bool preserveRunState = preserveRunStateOnNextLoad;
+        preserveRunStateOnNextLoad = false;
+        if (!preserveRunState)
+        {
+            // Fresh loads/retries start clean; room portals keep the current run.
+            reboots = maxReboots;
+            score = 0;
+        }
 
         if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory || CurrentState == GameState.TerminalMenu)
             TransitionToState(GameState.Playing);
@@ -166,7 +170,10 @@ public class GameManager : MonoBehaviour
         }
 
         uiManager = FindAnyObjectByType<UIManager>();
+        OnRebootsChanged?.Invoke(reboots);
+        OnScoreChanged?.Invoke(score);
         RehydrateKeyFragments();
+        ResetRoomEnemies();
         Debug.Log($"[WeaponPersist] OnSceneLoaded {scene.name}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
         if (HasWeapon)
             StartCoroutine(ReapplyWeaponNextFrame(scene.name));
@@ -420,6 +427,36 @@ public class GameManager : MonoBehaviour
     {
         lastCheckpointPosition = position;
         hasCheckpoint = true;
+    }
+
+    public bool LoadRoom(string sceneName)
+    {
+        if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory) return false;
+        if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            Debug.LogWarning($"[GameManager] Room scene not available: '{sceneName}'.");
+            return false;
+        }
+
+        SaveProgress();
+        preserveRunStateOnNextLoad = true;
+        SceneManager.LoadScene(sceneName);
+        return true;
+    }
+
+    private void ResetRoomEnemies()
+    {
+        var enemies = FindObjectsByType<EnemyHealth>(FindObjectsInactive.Include);
+        foreach (var enemy in enemies)
+        {
+            if (enemy == null) continue;
+            enemy.SetHealth(1f);
+            enemy.enabled = true;
+            var ai = enemy.GetComponent<EnemyAI>();
+            if (ai != null) ai.enabled = true;
+            var body = enemy.GetComponent<Rigidbody2D>();
+            if (body != null) body.linearVelocity = Vector2.zero;
+        }
     }
 
     /// <summary>

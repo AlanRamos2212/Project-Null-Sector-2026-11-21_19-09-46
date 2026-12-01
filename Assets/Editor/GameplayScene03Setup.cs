@@ -100,6 +100,7 @@ public static class GameplayScene03Setup
         CreateCheckpoint("Checkpoint_1", new Vector3(13f, -1.5f, 0f));
         CreateCheckpoint("Checkpoint_2", new Vector3(58f, -1.5f, 0f));
         CreateCheckpoint("Checkpoint_3", new Vector3(100f, -1.5f, 0f));
+        CreateScenePortal("ScenePortal_Return02", new Vector3(-4.5f, -1.5f, 0f), "02_SubnivelesCorp", "Regresando al subnivel 02.");
 
         CreateProp("Prop_Diamond_1", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(28f, 1.7f, 0f), 10, 0f);
         CreateProp("Prop_Energy_1", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(52f, 1.5f, 0f), 0, 20f);
@@ -177,6 +178,19 @@ public static class GameplayScene03Setup
         collider.isTrigger = true;
         collider.size = Vector2.one;
         checkpoint.AddComponent<Checkpoint>();
+    }
+
+    private static void CreateScenePortal(string name, Vector3 position, string sceneToLoad, string message)
+    {
+        var portal = CreateBox(name, position, new Vector3(1.2f, 2.5f, 1f), new Color(0.2f, 0.6f, 1f, 0.18f));
+        var col = portal.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = Vector2.one;
+        var component = portal.AddComponent<ScenePortal>();
+        var so = new SerializedObject(component);
+        so.FindProperty("sceneToLoad").stringValue = sceneToLoad;
+        so.FindProperty("message").stringValue = message;
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     private static void CreateHazardWarning(string name, Vector3 position, Vector3 scale)
@@ -503,6 +517,7 @@ public static class GameplayScene03Setup
             objectName.StartsWith("WP_") || objectName.StartsWith("Hazard_") ||
             objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
             objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") || objectName.StartsWith("KeyFragment_") ||
-            objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("WaveTrigger_");
+            objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("WaveTrigger_") ||
+            objectName.StartsWith("ScenePortal_");
     }
 }

@@ -47,10 +47,20 @@ public class GoalZone : MonoBehaviour
 
     private void LoadScene()
     {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null)
+        {
+            if (!gm.LoadRoom(sceneToLoad)) triggered = false;
+            return;
+        }
+
         if (Application.CanStreamedLevelBeLoaded(sceneToLoad))
             SceneManager.LoadScene(sceneToLoad);
         else
+        {
+            triggered = false;
             Debug.LogWarning($"[GoalZone] Escena '{sceneToLoad}' no encontrada en Build Settings.");
+        }
     }
 
     private void RequestVictory()

@@ -64,6 +64,7 @@ public static class GameplayScene04Setup
         CreateArenaDressing();
 
         CreateCheckpoint("Checkpoint_Arena", new Vector3(0f, -1.5f, 0f));
+        CreateScenePortal("ScenePortal_Return03", new Vector3(-4.5f, -1.5f, 0f), "03_SubnivelesCorp", "Regresando al subnivel 03.");
         CreateTutorial("TutorialZone_Arena", new Vector3(2f, -1.5f, 0f), "Esquiva el aviso naranja. La línea roja marca el láser: sal de su altura antes del impacto y ataca durante la recuperación.");
         CreateKeyFragment(4, "PreBoss", new Vector3(7.5f, -1.4f, 0f));
 
@@ -466,6 +467,19 @@ public static class GameplayScene04Setup
         checkpoint.AddComponent<Checkpoint>();
     }
 
+    private static void CreateScenePortal(string name, Vector3 position, string sceneToLoad, string message)
+    {
+        var portal = CreateBox(name, position, new Vector3(1.2f, 2.5f, 1f), new Color(0.2f, 0.6f, 1f, 0.18f));
+        var col = portal.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = Vector2.one;
+        var component = portal.AddComponent<ScenePortal>();
+        var so = new SerializedObject(component);
+        so.FindProperty("sceneToLoad").stringValue = sceneToLoad;
+        so.FindProperty("message").stringValue = message;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     private static void CreateTutorial(string name, Vector3 position, string message)
     {
         var zone = CreateBox(name, position, new Vector3(2.7f, 2.5f, 1f), new Color(0.2f, 0.6f, 1f, 0.12f));
@@ -783,6 +797,7 @@ public static class GameplayScene04Setup
             objectName == "EventSystem" || objectName == "HUDCanvas" || objectName == "BossArenaTrigger" || objectName == "Boss_MechaGolem" ||
             objectName.StartsWith("Platform_") || objectName.StartsWith("Wall_") || objectName.StartsWith("Checkpoint_") ||
             objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("SparkEmitter_") ||
-            objectName.StartsWith("KeyFragment_") || objectName.StartsWith("BG_") || objectName.StartsWith("ArenaDressing_");
+            objectName.StartsWith("KeyFragment_") || objectName.StartsWith("ScenePortal_") ||
+            objectName.StartsWith("BG_") || objectName.StartsWith("ArenaDressing_");
     }
 }
