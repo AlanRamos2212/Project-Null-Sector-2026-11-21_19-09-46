@@ -56,6 +56,9 @@ public class PlayerController : MonoBehaviour
     [Header("Arma / Disparo")]
     [SerializeField] private bool hasWeapon = false;
     [SerializeField] private string equippedWeaponName = "";
+    [SerializeField] private bool weaponIsBurst = false;
+    [SerializeField, Min(1)] private int burstCount = 3;
+    [SerializeField, Min(0.01f)] private float burstInterval = 0.08f;
     [SerializeField] private Transform firePoint;
     [SerializeField] private float shootCooldown = 0.35f;
     [SerializeField] private float bulletDamage = 20f;
@@ -63,10 +66,12 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private Transform weaponHolder;
     [SerializeField] private SpriteRenderer weaponSpriteRenderer;
     [SerializeField] private Sprite defaultWeaponSprite;
+    private Sprite equippedWeaponSprite;
     [SerializeField] private float weaponRecoilDistance = 0.08f;
     [SerializeField] private float weaponRecoilDuration = 0.06f;
     private float lastShootTime;
     private Coroutine recoilRoutine;
+    private Coroutine burstRoutine;
     private Vector3 weaponHolderBaseLocalPos;
     private GameObject runtimeBulletPrefab;
     private Sprite runtimeBulletSprite;
@@ -181,10 +186,10 @@ public class PlayerController : MonoBehaviour
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm != null && gm.HasWeapon && !hasWeapon)
         {
-            EquipWeapon(gm.CurrentWeaponName);
+            EquipWeapon(gm.CurrentWeaponName, gm.CurrentWeaponIsBurst, gm.CurrentWeaponBurstCount, gm.CurrentWeaponBurstInterval, gm.CurrentWeaponSprite);
             var ui = FindAnyObjectByType<UIManager>();
             ui?.UpdateWeaponUI(gm.CurrentWeaponName);
-            Debug.Log($"[WeaponPersist] PlayerController.Start reapplied '{gm.CurrentWeaponName}'");
+            Debug.Log($"[WeaponPersist] PlayerController.Start reapplied '{gm.CurrentWeaponName}' burst={gm.CurrentWeaponIsBurst}");
         }
     }
 
@@ -205,6 +210,12 @@ public class PlayerController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (burstRoutine != null)
+        {
+            StopCoroutine(burstRoutine);
+            burstRoutine = null;
+        }
+
         if (inputActions != null)
         {
             InputActionMap playerMap = inputActions.FindActionMap("Player");
@@ -329,8 +340,17 @@ public class PlayerController : MonoBehaviour
         {
             if (Time.time >= lastShootTime + shootCooldown)
             {
-                PerformShoot();
-                lastShootTime = Time.time;
+                if (weaponIsBurst)
+                {
+                    if (burstRoutine != null) StopCoroutine(burstRoutine);
+                    burstRoutine = StartCoroutine(BurstFireRoutine());
+                    lastShootTime = Time.time;
+                }
+                else
+                {
+                    PerformShoot();
+                    lastShootTime = Time.time;
+                }
             }
             return;
         }
@@ -377,15 +397,28 @@ public class PlayerController : MonoBehaviour
             animator.SetTrigger("PerformMelee");
     }
 
-    public void EquipWeapon(string weaponName)
+    public void EquipWeapon(string weaponName, bool isBurst = false, int burstCount = 3, float burstInterval = 0.08f, Sprite weaponSprite = null)
     {
+        if (burstRoutine != null)
+        {
+            StopCoroutine(burstRoutine);
+            burstRoutine = null;
+        }
+
         hasWeapon = true;
         equippedWeaponName = weaponName;
-        if (weaponSpriteRenderer != null && defaultWeaponSprite != null && weaponSpriteRenderer.sprite == null)
-            weaponSpriteRenderer.sprite = defaultWeaponSprite;
+        weaponIsBurst = isBurst;
+        this.burstCount = Mathf.Max(1, burstCount);
+        this.burstInterval = Mathf.Max(0.01f, burstInterval);
+        if (weaponSprite != null)
+        {
+            equippedWeaponSprite = weaponSprite;
+            if (weaponSpriteRenderer != null)
+                weaponSpriteRenderer.sprite = weaponSprite;
+        }
         UpdateWeaponVisual();
-        GameManager.Instance?.RegisterWeapon(weaponName);
-        Debug.Log($"[WeaponPersist] PlayerController.EquipWeapon: {weaponName} (GM={(GameManager.Instance!=null)})");
+        GameManager.Instance?.RegisterWeapon(weaponName, weaponIsBurst, this.burstCount, this.burstInterval, equippedWeaponSprite);
+        Debug.Log($"[WeaponPersist] PlayerController.EquipWeapon: {weaponName} burst={weaponIsBurst} count={this.burstCount} interval={this.burstInterval} (GM={(GameManager.Instance!=null)})");
     }
 
     private void EnsureWeaponVisual()
@@ -402,7 +435,7 @@ public class PlayerController : MonoBehaviour
                 var go = new GameObject("WeaponHolder");
                 go.transform.SetParent(transform);
                 go.transform.localPosition = new Vector3(0.35f, -0.15f, 0f);
-                go.transform.localScale = Vector3.one * 0.15f;
+                go.transform.localScale = Vector3.one * 0.1f;
                 weaponHolder = go.transform;
             }
         }
@@ -410,11 +443,16 @@ public class PlayerController : MonoBehaviour
         if (weaponHolder != null)
         {
             weaponHolderBaseLocalPos = weaponHolder.localPosition;
+            Vector3 ws = weaponHolder.localScale;
+            float sign = ws.x < 0f ? -1f : 1f;
+            weaponHolder.localScale = new Vector3(0.1f * sign, 0.1f, 1f);
             if (weaponSpriteRenderer == null)
                 weaponSpriteRenderer = weaponHolder.GetComponent<SpriteRenderer>();
             if (weaponSpriteRenderer == null)
                 weaponSpriteRenderer = weaponHolder.gameObject.AddComponent<SpriteRenderer>();
-            if (weaponSpriteRenderer.sprite == null && defaultWeaponSprite != null)
+            if (equippedWeaponSprite != null)
+                weaponSpriteRenderer.sprite = equippedWeaponSprite;
+            else if (defaultWeaponSprite != null && (weaponSpriteRenderer.sprite == null || hasWeapon))
                 weaponSpriteRenderer.sprite = defaultWeaponSprite;
             weaponSpriteRenderer.sortingOrder = 12;
         }
@@ -425,7 +463,11 @@ public class PlayerController : MonoBehaviour
         if (weaponHolder != null)
             weaponHolder.gameObject.SetActive(hasWeapon);
         if (weaponSpriteRenderer != null)
+        {
             weaponSpriteRenderer.enabled = hasWeapon;
+            if (hasWeapon)
+                weaponSpriteRenderer.sprite = equippedWeaponSprite != null ? equippedWeaponSprite : defaultWeaponSprite;
+        }
         UpdateWeaponFacing();
     }
 
@@ -437,7 +479,8 @@ public class PlayerController : MonoBehaviour
         lp.x = facingLeft ? -Mathf.Abs(weaponHolderBaseLocalPos.x) : Mathf.Abs(weaponHolderBaseLocalPos.x);
         weaponHolder.localPosition = lp;
         Vector3 ls = weaponHolder.localScale;
-        ls.x = facingLeft ? -Mathf.Abs(ls.x) : Mathf.Abs(ls.x);
+        ls.x = facingLeft ? -0.1f : 0.1f;
+        ls.y = 0.1f;
         weaponHolder.localScale = ls;
     }
 
@@ -494,6 +537,22 @@ public class PlayerController : MonoBehaviour
         recoilRoutine = StartCoroutine(WeaponRecoilRoutine());
         if (animator != null && animator.runtimeAnimatorController != null)
             animator.SetTrigger("Shoot");
+    }
+
+    private IEnumerator BurstFireRoutine()
+    {
+        int shots = Mathf.Max(1, burstCount);
+        for (int i = 0; i < shots; i++)
+        {
+            if (this == null || !hasWeapon) break;
+
+            PerformShoot();
+
+            if (i < shots - 1)
+                yield return new WaitForSeconds(burstInterval);
+        }
+
+        burstRoutine = null;
     }
 
     private GameObject GetBulletPrefab()

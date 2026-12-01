@@ -284,6 +284,98 @@ public static class GameplayScene04Setup
                 Debug.Log("[Setup04] Boss explosion frames assigned");
             }
 
+            var idleDurationProp = bossSo.FindProperty("idleDuration");
+            if (idleDurationProp != null && !Mathf.Approximately(idleDurationProp.floatValue, 2.4f))
+            {
+                idleDurationProp.floatValue = 2.4f;
+                changed = true;
+            }
+
+            var telegraphDurationProp = bossSo.FindProperty("telegraphDuration");
+            if (telegraphDurationProp != null && !Mathf.Approximately(telegraphDurationProp.floatValue, 1.0f))
+            {
+                telegraphDurationProp.floatValue = 1.0f;
+                changed = true;
+            }
+
+            var recoverDurationProp = bossSo.FindProperty("recoverDuration");
+            if (recoverDurationProp != null && !Mathf.Approximately(recoverDurationProp.floatValue, 1.8f))
+            {
+                recoverDurationProp.floatValue = 1.8f;
+                changed = true;
+            }
+
+            var meleeAttackDurationProp = bossSo.FindProperty("meleeAttackDuration");
+            if (meleeAttackDurationProp != null && !Mathf.Approximately(meleeAttackDurationProp.floatValue, 0.72f))
+            {
+                meleeAttackDurationProp.floatValue = 0.72f;
+                changed = true;
+            }
+
+            var laserCastDurationProp = bossSo.FindProperty("laserCastDuration");
+            if (laserCastDurationProp != null && !Mathf.Approximately(laserCastDurationProp.floatValue, 1.0f))
+            {
+                laserCastDurationProp.floatValue = 1.0f;
+                changed = true;
+            }
+
+            var laserBeamDurationProp = bossSo.FindProperty("laserBeamDuration");
+            if (laserBeamDurationProp != null && !Mathf.Approximately(laserBeamDurationProp.floatValue, 1.1f))
+            {
+                laserBeamDurationProp.floatValue = 1.1f;
+                changed = true;
+            }
+
+            var phaseTwoTimingMultiplierProp = bossSo.FindProperty("phaseTwoTimingMultiplier");
+            if (phaseTwoTimingMultiplierProp != null && !Mathf.Approximately(phaseTwoTimingMultiplierProp.floatValue, 0.82f))
+            {
+                phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+                changed = true;
+            }
+
+            var maxAggressionTimeProp = bossSo.FindProperty("maxAggressionTime");
+            if (maxAggressionTimeProp != null && !Mathf.Approximately(maxAggressionTimeProp.floatValue, 150f))
+            {
+                maxAggressionTimeProp.floatValue = 150f;
+                changed = true;
+            }
+
+            var maxTimeAggressionMultiplierProp = bossSo.FindProperty("maxTimeAggressionMultiplier");
+            if (maxTimeAggressionMultiplierProp != null && !Mathf.Approximately(maxTimeAggressionMultiplierProp.floatValue, 0.82f))
+            {
+                maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+                changed = true;
+            }
+
+            var meleeDamageProp = bossSo.FindProperty("meleeDamage");
+            if (meleeDamageProp != null && !Mathf.Approximately(meleeDamageProp.floatValue, 20f))
+            {
+                meleeDamageProp.floatValue = 20f;
+                changed = true;
+            }
+
+            var laserDamageProp = bossSo.FindProperty("laserDamage");
+            if (laserDamageProp != null && !Mathf.Approximately(laserDamageProp.floatValue, 14f))
+            {
+                laserDamageProp.floatValue = 14f;
+                changed = true;
+            }
+
+            var bossHealthSystem = bossController.GetComponent<HealthSystem>();
+            if (bossHealthSystem != null)
+            {
+                var bossHealthSo = new SerializedObject(bossHealthSystem);
+                var maxHealthProp = bossHealthSo.FindProperty("maxHealth");
+                if (maxHealthProp != null && !Mathf.Approximately(maxHealthProp.floatValue, 900f))
+                {
+                    maxHealthProp.floatValue = 900f;
+                    bossHealthSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(bossHealthSystem);
+                    changed = true;
+                    Debug.Log("[Setup04] Boss maxHealth tuned to 900");
+                }
+            }
+
             if (changed)
             {
                 bossSo.ApplyModifiedPropertiesWithoutUndo();
@@ -689,7 +781,7 @@ public static class GameplayScene04Setup
 
         var hs = boss.AddComponent<HealthSystem>();
         var hsSo = new SerializedObject(hs);
-        hsSo.FindProperty("maxHealth").floatValue = 300f;
+        hsSo.FindProperty("maxHealth").floatValue = 900f;
         hsSo.ApplyModifiedPropertiesWithoutUndo();
 
         var bc = boss.AddComponent<BossGolemController>();
@@ -699,6 +791,28 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("playerTarget").objectReferenceValue = player;
         bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
+        var idleDurationProp = bcSo.FindProperty("idleDuration");
+        if (idleDurationProp != null) idleDurationProp.floatValue = 2.4f;
+        var telegraphDurationProp = bcSo.FindProperty("telegraphDuration");
+        if (telegraphDurationProp != null) telegraphDurationProp.floatValue = 1.0f;
+        var recoverDurationProp = bcSo.FindProperty("recoverDuration");
+        if (recoverDurationProp != null) recoverDurationProp.floatValue = 1.8f;
+        var meleeAttackDurationProp = bcSo.FindProperty("meleeAttackDuration");
+        if (meleeAttackDurationProp != null) meleeAttackDurationProp.floatValue = 0.72f;
+        var laserCastDurationProp = bcSo.FindProperty("laserCastDuration");
+        if (laserCastDurationProp != null) laserCastDurationProp.floatValue = 1.0f;
+        var laserBeamDurationProp = bcSo.FindProperty("laserBeamDuration");
+        if (laserBeamDurationProp != null) laserBeamDurationProp.floatValue = 1.1f;
+        var phaseTwoTimingMultiplierProp = bcSo.FindProperty("phaseTwoTimingMultiplier");
+        if (phaseTwoTimingMultiplierProp != null) phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+        var maxAggressionTimeProp = bcSo.FindProperty("maxAggressionTime");
+        if (maxAggressionTimeProp != null) maxAggressionTimeProp.floatValue = 150f;
+        var maxTimeAggressionMultiplierProp = bcSo.FindProperty("maxTimeAggressionMultiplier");
+        if (maxTimeAggressionMultiplierProp != null) maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+        var meleeDamageProp = bcSo.FindProperty("meleeDamage");
+        if (meleeDamageProp != null) meleeDamageProp.floatValue = 20f;
+        var laserDamageProp = bcSo.FindProperty("laserDamage");
+        if (laserDamageProp != null) laserDamageProp.floatValue = 14f;
         var explosionFramesProp = bcSo.FindProperty("explosionFrames");
         if (explosionFramesProp != null)
         {

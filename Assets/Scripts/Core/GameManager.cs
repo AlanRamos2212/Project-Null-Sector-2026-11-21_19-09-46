@@ -37,17 +37,25 @@ public class GameManager : MonoBehaviour
     private bool hasInitialized = false;
     private int score = 0;
     public int Score => score;
+    public float CurrentHealthPercentage { get; private set; } = 1f;
     public string CurrentWeaponName { get; private set; } = "";
     public bool HasWeapon => !string.IsNullOrEmpty(CurrentWeaponName);
+    public bool CurrentWeaponIsBurst { get; private set; }
+    public int CurrentWeaponBurstCount { get; private set; } = 3;
+    public float CurrentWeaponBurstInterval { get; private set; } = 0.08f;
+    public Sprite CurrentWeaponSprite { get; private set; }
     public const int KeyFragmentCount = 5;
     private readonly HashSet<int> collectedKeys = new HashSet<int>();
     public int CollectedKeyCount => collectedKeys.Count;
     public bool HasAllKeys => collectedKeys.Count == KeyFragmentCount;
+    public bool HasSecretKey { get; private set; }
+    public bool HasBossKey { get; private set; }
 
     // Eventos públicos para desacoplar UI de la lógica de partida.
     public event Action<int> OnScoreChanged;
     public event Action<int> OnRebootsChanged;
     public event Action<int> OnKeysChanged;
+    public event Action<bool> OnBossKeyChanged;
     public event Action OnGameOver;
     public event Action OnVictory;
 
@@ -183,6 +191,8 @@ public class GameManager : MonoBehaviour
             pendingLoadedSaveData = null;
             lastCheckpointPosition = loadedData.lastCheckpointPosition;
             hasCheckpoint = true;
+            HasSecretKey = loadedData.hasSecretKey;
+            HasBossKey = loadedData.hasBossKey;
             if (playerController != null)
                 playerController.transform.position = loadedData.lastCheckpointPosition;
             else
@@ -192,11 +202,14 @@ public class GameManager : MonoBehaviour
                 healthSystem.SetHealth(loadedData.healthPercentage);
             else
                 Debug.LogWarning("[GameManager] Saved health could not be restored; HealthSystem is missing.");
+            OnBossKeyChanged?.Invoke(HasBossKey);
         }
 
         uiManager = FindAnyObjectByType<UIManager>();
         OnRebootsChanged?.Invoke(reboots);
         OnScoreChanged?.Invoke(score);
+        if (healthSystem != null)
+            healthSystem.SetHealth(CurrentHealthPercentage);
         RehydrateKeyFragments();
         ResetRoomEnemies();
         Debug.Log($"[WeaponPersist] OnSceneLoaded {scene.name}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
@@ -215,11 +228,11 @@ public class GameManager : MonoBehaviour
         if (playerController == null) playerController = FindAnyObjectByType<PlayerController>();
         if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
 
-        Debug.Log($"[WeaponPersist] ReapplyWeaponNextFrame {sceneName}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
+        Debug.Log($"[WeaponPersist] ReapplyWeaponNextFrame {sceneName}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' burst={CurrentWeaponIsBurst} player={(playerController!=null)} ui={(uiManager!=null)}");
         if (playerController != null)
         {
-            playerController.EquipWeapon(CurrentWeaponName);
-            Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' to player in {sceneName}");
+            playerController.EquipWeapon(CurrentWeaponName, CurrentWeaponIsBurst, CurrentWeaponBurstCount, CurrentWeaponBurstInterval, CurrentWeaponSprite);
+            Debug.Log($"[WeaponPersist] Reapplied weapon '{CurrentWeaponName}' burst={CurrentWeaponIsBurst} to player in {sceneName}");
         }
         if (uiManager != null)
         {
@@ -331,6 +344,8 @@ public class GameManager : MonoBehaviour
     /// <param name currentHealth">Porcentaje actual de salud (0-1).</param>
     private void OnHealthChangedHandler(float currentHealth)
     {
+        CurrentHealthPercentage = Mathf.Clamp01(currentHealth);
+
         // El UIManager actualizará la barra de HP
         uiManager?.UpdateHealthBar(currentHealth);
 
@@ -367,11 +382,15 @@ public class GameManager : MonoBehaviour
         OnScoreChanged?.Invoke(score);
     }
 
-    public void RegisterWeapon(string weaponName)
+    public void RegisterWeapon(string weaponName, bool isBurst = false, int burstCount = 3, float burstInterval = 0.08f, Sprite weaponSprite = null)
     {
         if (string.IsNullOrEmpty(weaponName)) return;
         CurrentWeaponName = weaponName;
-        Debug.Log($"[WeaponPersist] GameManager.RegisterWeapon: {CurrentWeaponName}");
+        CurrentWeaponIsBurst = isBurst;
+        CurrentWeaponBurstCount = Mathf.Max(1, burstCount);
+        CurrentWeaponBurstInterval = Mathf.Max(0.01f, burstInterval);
+        CurrentWeaponSprite = weaponSprite;
+        Debug.Log($"[WeaponPersist] GameManager.RegisterWeapon: {CurrentWeaponName} burst={CurrentWeaponIsBurst} count={CurrentWeaponBurstCount} interval={CurrentWeaponBurstInterval}");
     }
 
     public bool HasKey(int id)
@@ -383,6 +402,21 @@ public class GameManager : MonoBehaviour
     {
         if (id < 0 || id >= KeyFragmentCount || !collectedKeys.Add(id)) return;
         OnKeysChanged?.Invoke(collectedKeys.Count);
+    }
+
+    public void CollectSecretKey()
+    {
+        if (HasSecretKey) return;
+        HasSecretKey = true;
+        Debug.Log("[GameManager] Secret key collected.");
+    }
+
+    public void CollectBossKey()
+    {
+        if (HasBossKey) return;
+        HasBossKey = true;
+        OnBossKeyChanged?.Invoke(true);
+        Debug.Log("[GameManager] Boss key collected.");
     }
 
     private void RehydrateKeyFragments()
@@ -445,6 +479,8 @@ public class GameManager : MonoBehaviour
 
         score = Mathf.Max(0, data.score);
         reboots = Mathf.Clamp(data.reboots, 0, maxReboots);
+        HasSecretKey = data.hasSecretKey;
+        HasBossKey = data.hasBossKey;
         collectedKeys.Clear();
         if (data.keyFragments != null)
         {
@@ -474,6 +510,9 @@ public class GameManager : MonoBehaviour
         score = 0;
         reboots = maxReboots;
         collectedKeys.Clear();
+        HasSecretKey = false;
+        HasBossKey = false;
+        OnBossKeyChanged?.Invoke(false);
         CurrentWeaponName = string.Empty;
         hasCheckpoint = false;
         lastCheckpointPosition = Vector2.zero;
@@ -508,6 +547,7 @@ public class GameManager : MonoBehaviour
             reboots--;
             OnRebootsChanged?.Invoke(reboots);
             playerController?.RespawnAt(hasCheckpoint ? lastCheckpointPosition : initialSpawnPosition);
+            CurrentHealthPercentage = 1f;
             healthSystem?.SetHealth(1f);
             healthSystem?.SetCriticalDebuff(false);
             TransitionToState(GameState.Playing);
@@ -597,7 +637,9 @@ public class GameManager : MonoBehaviour
             pos,
             activeScene.buildIndex,
             new List<int>(collectedKeys),
-            activeScene.name);
+            activeScene.name,
+            HasSecretKey,
+            HasBossKey);
         saveSystem.Save(data);
     }
 

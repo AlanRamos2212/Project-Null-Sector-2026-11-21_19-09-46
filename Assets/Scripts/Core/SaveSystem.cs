@@ -19,12 +19,15 @@ public class SaveData
     public int currentZoneIndex; // Build Settings index for the saved scene
     public string sceneName;
     public List<int> keyFragments = new List<int>();
+    public bool hasSecretKey;
+    public bool hasBossKey;
 
     // Constructor por defecto
     public SaveData() { }
 
     // Constructor con datos
-    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex, List<int> keys = null, string sceneName = "")
+    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex,
+        List<int> keys = null, string sceneName = "", bool hasSecretKey = false, bool hasBossKey = false)
     {
         this.healthPercentage = healthPct;
         this.reboots = reboots;
@@ -33,6 +36,8 @@ public class SaveData
         this.currentZoneIndex = zoneIndex;
         this.keyFragments = keys != null ? new List<int>(keys) : new List<int>();
         this.sceneName = sceneName;
+        this.hasSecretKey = hasSecretKey;
+        this.hasBossKey = hasBossKey;
     }
 }
 
@@ -96,7 +101,7 @@ public class SaveSystem
                 if (data.keyFragments == null) data.keyFragments = new List<int>();
 
                 Debug.Log("[SavePartida] Partida cargada exitosamente desde: " + savePath);
-                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}");
+                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}, SecretKey: {data.hasSecretKey}, BossKey: {data.hasBossKey}");
 
                 return data;
             }

@@ -86,6 +86,16 @@ public static class ZoneBackgroundSceneSetup
 
     public static void ConfigureZone03(Transform cam)
     {
+        ConfigureZone03Internal(cam, "Zone03", Zone03Layers, true);
+    }
+
+    public static void ConfigureZone03_2(Transform cam)
+    {
+        ConfigureZone03Internal(cam, "Zone03_2", Zone03Layers, true);
+    }
+
+    private static void ConfigureZone03Internal(Transform cam, string zoneLabel, LayerConfig[] layers, bool useZone03Parallax)
+    {
         if (cam == null)
         {
             Debug.LogWarning("[ZoneBackgroundScene] Camera transform not found");
@@ -93,7 +103,7 @@ public static class ZoneBackgroundSceneSetup
         }
 
         GameObject[] roots = SceneManager.GetActiveScene().GetRootGameObjects();
-        foreach (LayerConfig layer in Zone03Layers)
+        foreach (LayerConfig layer in layers)
         {
             GameObject go = roots.FirstOrDefault(root => root != null && root.name == layer.Name);
             if (go == null)
@@ -103,8 +113,6 @@ public static class ZoneBackgroundSceneSetup
             }
 
             var sr = go.GetComponent<SpriteRenderer>();
-            bool alreadyTiled = sr != null && sr.drawMode == SpriteDrawMode.Tiled;
-
             go.transform.position = layer.Position;
             go.transform.localScale = Vector3.one;
 
@@ -130,10 +138,10 @@ public static class ZoneBackgroundSceneSetup
                 }
             }
 
-            Debug.Log("[ZoneBackgroundScene] Zone03_" + layer.Name + " configured");
+            Debug.Log("[ZoneBackgroundScene] " + zoneLabel + "_" + layer.Name + " configured");
         }
 
-        ParallaxControllerMigrationSetup.ApplyController(cam, true);
+        ParallaxControllerMigrationSetup.ApplyController(cam, useZone03Parallax);
     }
 
     public static void ConfigureZone04(Transform cam)
