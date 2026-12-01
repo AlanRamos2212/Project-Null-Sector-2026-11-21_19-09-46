@@ -5857,7 +5857,7 @@ Sprite:
       height: 1
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
-    settingsRaw: 3136
+    settingsRaw: 64
     uvTransform: {x: 1, y: 0.5, z: 1, w: 0.5}
     downscaleMultiplier: 1
   m_AtlasRD:
@@ -6308,7 +6308,7 @@ Sprite:
       height: 1
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
-    settingsRaw: 3136
+    settingsRaw: 64
     uvTransform: {x: 1, y: 0.5, z: 1, w: 0.5}
     downscaleMultiplier: 1
   m_AtlasRD:
@@ -6753,10 +6753,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossGate
   requiresAllKeys: 0
   requiresBossKey: 1
-  doorVisual: {fileID: 2056216681}
   blockingCollider: {fileID: 2056216682}
+  gateVisual: {fileID: 0}
+  doorVisual: {fileID: 2056216681}
   disableWholeObjectOnOpen: 0
+  lockLights: []
+  lockedLightColor: {r: 1, g: 0.22, b: 0.08, a: 1}
+  openLightColor: {r: 0.35, g: 1, b: 0.55, a: 1}
   lockedMessage: Puerta cerrada. Necesitas la llave del jefe.
+  openMessage: ACCESO AUTORIZADO.
+  feedbackCooldown: 1.2
+  openDuration: 0.9
+  openSlideOffset: {x: 0, y: 3, z: 0}
+  openFxColor: {r: 0.4, g: 1, b: 0.6, a: 1}
 --- !u!61 &813833232
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -21584,7 +21593,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  - {fileID: 2100000, guid: 9229ae5dbc38f488d921156ff75869e9, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -21608,7 +21617,7 @@ SpriteRenderer:
   m_SortingOrder: 4
   m_MaskInteraction: 0
   m_Sprite: {fileID: 440991858}
-  m_Color: {r: 1, g: 0.75, b: 0.15, a: 0.85}
+  m_Color: {r: 0.121568635, g: 0.15294118, b: 0.24705884, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -21627,7 +21636,7 @@ Transform:
   m_GameObject: {fileID: 2056216681}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.37, y: -0.2, z: 0}
+  m_LocalPosition: {x: 3.79, y: -0.2, z: 0}
   m_LocalScale: {x: 2.602632, y: 2.2028, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
