@@ -30,7 +30,7 @@ public class WeaponPickup : MonoBehaviour
         if (ui != null)
         {
             ui.UpdateWeaponUI(weaponName);
-            ui.ShowTutorialMessage("Arma obtenida: " + weaponName + ". Click izq para disparar.", 4f);
+            ui.ShowTutorialMessage("Arma obtenida: " + weaponName + ". Click izquierdo para disparar.", 4f);
         }
         if (destroyOnCollect) Destroy(gameObject);
         else gameObject.SetActive(false);

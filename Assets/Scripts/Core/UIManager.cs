@@ -269,7 +269,7 @@ public class UIManager : MonoBehaviour
         if (duration > 0f) Invoke(nameof(HideTutorialMessage), duration);
     }
 
-    private void HideTutorialMessage()
+    public void HideTutorialMessage()
     {
         if (tutorialText != null) tutorialText.gameObject.SetActive(false);
     }

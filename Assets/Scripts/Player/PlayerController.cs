@@ -68,6 +68,8 @@ public class PlayerController : MonoBehaviour
     private float lastShootTime;
     private Coroutine recoilRoutine;
     private Vector3 weaponHolderBaseLocalPos;
+    private GameObject runtimeBulletPrefab;
+    private Sprite runtimeBulletSprite;
 
     // Estado interno
     private float lastMeleeTime; // Para controlar cooldown
@@ -121,6 +123,9 @@ public class PlayerController : MonoBehaviour
         col2D = GetComponent<Collider2D>();
         if (col2D == null)
             col2D = GetComponentInChildren<Collider2D>();
+        baseMoveSpeed = moveSpeed;
+        if ((int)groundLayer == 0)
+            groundLayer = LayerMask.GetMask("Ground");
         EnsureWeaponVisual();
         UpdateWeaponVisual();
 
@@ -210,6 +215,8 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        if (rb == null) return;
+
         // Verificar si está en suelo, ignorando los colliders del propio Player
         isGrounded = CheckGrounded();
 
@@ -277,7 +284,7 @@ public class PlayerController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!CanMove) return;
+        if (!CanMove || rb == null) return;
 
         // Aplicar movimiento horizontal (velocidad en unidades/segundo)
         rb.linearVelocity = new Vector2(moveInput.x * moveSpeed, rb.linearVelocity.y);
@@ -461,37 +468,57 @@ public class PlayerController : MonoBehaviour
     {
         Vector2 dir = spriteRenderer != null && spriteRenderer.flipX ? Vector2.left : Vector2.right;
         Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position + (Vector3)(dir * 0.8f);
+        GameObject prefab = GetBulletPrefab();
+        if (prefab == null)
+        {
+            Debug.LogWarning("[PlayerController] No bullet prefab available.", this);
+            return;
+        }
 
-        GameObject bulletGO;
-        if (bulletPrefab != null)
-        {
-            bulletGO = Instantiate(bulletPrefab, spawnPos, Quaternion.identity);
-        }
-        else
-        {
-            bulletGO = new GameObject("Bullet_Runtime");
-            bulletGO.transform.position = spawnPos;
-            var sr = bulletGO.AddComponent<SpriteRenderer>();
-            sr.sprite = null;
-            sr.color = Color.yellow;
-            sr.sortingOrder = 20;
-            // sprite simple 1x1
-            var tex = Texture2D.whiteTexture;
-            sr.sprite = Sprite.Create(tex, new Rect(0,0,tex.width,tex.height), new Vector2(0.5f,0.5f), tex.width);
-            bulletGO.transform.localScale = Vector3.one * 0.2f;
-            var col2 = bulletGO.AddComponent<CircleCollider2D>();
-            col2.isTrigger = true;
-            col2.radius = 0.5f;
-            bulletGO.AddComponent<Bullet>();
-        }
+        GameObject bulletGO = Instantiate(prefab, spawnPos, Quaternion.identity);
+        if (bulletGO == null) return;
+        bulletGO.SetActive(true);
 
         var b = bulletGO.GetComponent<Bullet>();
         if (b == null) b = bulletGO.AddComponent<Bullet>();
+        if (b == null)
+        {
+            Destroy(bulletGO);
+            return;
+        }
+
         b.Init(dir, gameObject, bulletDamage);
         AudioManager.Instance?.PlayShoot();
         if (recoilRoutine != null) StopCoroutine(recoilRoutine);
         recoilRoutine = StartCoroutine(WeaponRecoilRoutine());
         animator?.SetTrigger("Shoot");
+    }
+
+    private GameObject GetBulletPrefab()
+    {
+        if (bulletPrefab != null) return bulletPrefab;
+        if (runtimeBulletPrefab != null) return runtimeBulletPrefab;
+
+        runtimeBulletPrefab = new GameObject("Bullet_RuntimePrefab");
+        runtimeBulletPrefab.transform.SetParent(transform, false);
+        runtimeBulletPrefab.transform.localScale = Vector3.one * 0.2f;
+        runtimeBulletPrefab.SetActive(false);
+
+        var sr = runtimeBulletPrefab.AddComponent<SpriteRenderer>();
+        sr.color = Color.yellow;
+        sr.sortingOrder = 20;
+        var tex = Texture2D.whiteTexture;
+        if (tex != null)
+        {
+            runtimeBulletSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
+            sr.sprite = runtimeBulletSprite;
+        }
+
+        var bulletCollider = runtimeBulletPrefab.AddComponent<CircleCollider2D>();
+        bulletCollider.isTrigger = true;
+        bulletCollider.radius = 0.5f;
+        runtimeBulletPrefab.AddComponent<Bullet>();
+        return runtimeBulletPrefab;
     }
 
     // Dibujar el radio del ataque en el Editor para visualización
@@ -604,5 +631,7 @@ public class PlayerController : MonoBehaviour
             jumpAction.performed -= OnJumpPerformed;
         if (attackAction != null)
             attackAction.performed -= OnMeleePerformed;
+        if (runtimeBulletSprite != null)
+            Destroy(runtimeBulletSprite);
     }
 }

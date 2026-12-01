@@ -39,10 +39,15 @@ public class GameManager : MonoBehaviour
     public int Score => score;
     public string CurrentWeaponName { get; private set; } = "";
     public bool HasWeapon => !string.IsNullOrEmpty(CurrentWeaponName);
+    public const int KeyFragmentCount = 5;
+    private readonly HashSet<int> collectedKeys = new HashSet<int>();
+    public int CollectedKeyCount => collectedKeys.Count;
+    public bool HasAllKeys => collectedKeys.Count == KeyFragmentCount;
 
     // Eventos públicos para desacoplar UI de la lógica de partida.
     public event Action<int> OnScoreChanged;
     public event Action<int> OnRebootsChanged;
+    public event Action<int> OnKeysChanged;
     public event Action OnGameOver;
     public event Action OnVictory;
 
@@ -161,6 +166,7 @@ public class GameManager : MonoBehaviour
         }
 
         uiManager = FindAnyObjectByType<UIManager>();
+        RehydrateKeyFragments();
         Debug.Log($"[WeaponPersist] OnSceneLoaded {scene.name}: hasWeapon={HasWeapon} weapon='{CurrentWeaponName}' player={(playerController!=null)} ui={(uiManager!=null)}");
         if (HasWeapon)
             StartCoroutine(ReapplyWeaponNextFrame(scene.name));
@@ -334,6 +340,27 @@ public class GameManager : MonoBehaviour
         Debug.Log($"[WeaponPersist] GameManager.RegisterWeapon: {CurrentWeaponName}");
     }
 
+    public bool HasKey(int id)
+    {
+        return id >= 0 && id < KeyFragmentCount && collectedKeys.Contains(id);
+    }
+
+    public void CollectKey(int id)
+    {
+        if (id < 0 || id >= KeyFragmentCount || !collectedKeys.Add(id)) return;
+        OnKeysChanged?.Invoke(collectedKeys.Count);
+    }
+
+    private void RehydrateKeyFragments()
+    {
+        var fragments = FindObjectsByType<KeyFragment>(FindObjectsInactive.Include);
+        foreach (var fragment in fragments)
+        {
+            if (fragment != null) fragment.SetCollected(collectedKeys.Contains(fragment.Id));
+        }
+        OnKeysChanged?.Invoke(collectedKeys.Count);
+    }
+
     /// <summary>
     /// Establece la cantidad de reinicios restantes (clamp 0..maxReboots).
     /// </summary>
@@ -414,7 +441,7 @@ public class GameManager : MonoBehaviour
         Vector2 pos = playerController != null ? (Vector2)playerController.transform.position : lastCheckpointPosition;
         float hp = healthSystem != null ? healthSystem.GetHealthPercentage : 1f;
 
-        SaveData data = new SaveData(hp, reboots, score, pos, 0);
+        SaveData data = new SaveData(hp, reboots, score, pos, 0, new List<int>(collectedKeys));
         saveSystem.Save(data);
     }
 }

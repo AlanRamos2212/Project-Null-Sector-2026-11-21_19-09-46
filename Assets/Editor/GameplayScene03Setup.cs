@@ -105,6 +105,9 @@ public static class GameplayScene03Setup
         CreateProp("Prop_Energy_1", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(52f, 1.5f, 0f), 0, 20f);
         CreateProp("Prop_Diamond_2", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(80f, 0.5f, 0f), 15, 0f);
         CreateProp("Prop_Energy_2", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(108f, 0.8f, 0f), 0, 20f);
+        CreateKeyFragment(1, "EnemyZone", new Vector3(28f, 2f, 0f));
+        CreateKeyFragment(2, "SideDetour", new Vector3(66f, 2.2f, 0f));
+        CreateKeyFragment(3, "Terminal", new Vector3(58f, -1.4f, 0f));
 
         CreateTutorial("TutorialZone_Start", new Vector3(-0.5f, -1.5f, 0f), "A/D para moverte, Espacio para saltar. El click izquierdo dispara; los cristales suman score.");
         CreateTutorial("TutorialZone_Combat", new Vector3(17f, -1.5f, 0f), "Contacto enemigo: retrocede y dispara desde una distancia segura.");
@@ -270,20 +273,17 @@ public static class GameplayScene03Setup
 
     private static void BindTutorialPrompts(Scene scene)
     {
-        Canvas canvas = null;
+        UIManager uiManager = null;
         var canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include);
         foreach (var candidate in canvases)
         {
-            if (candidate != null && candidate.gameObject.scene == scene && candidate.name == "HUDCanvas")
-            {
-                canvas = candidate;
-                break;
-            }
+            if (candidate == null || candidate.gameObject.scene != scene || candidate.name != "HUDCanvas") continue;
+            uiManager = candidate.GetComponent<UIManager>();
+            break;
         }
-        var tutorialText = canvas != null ? canvas.transform.Find("TutorialText")?.GetComponent<Text>() : null;
-        if (tutorialText == null)
+        if (uiManager == null)
         {
-            Debug.LogWarning("[Setup 03] TutorialText was not created; tutorial triggers will log to the Console only.");
+            Debug.LogWarning("[Setup 03] UIManager was not created; tutorial triggers will use their legacy fallback.");
             return;
         }
 
@@ -292,7 +292,7 @@ public static class GameplayScene03Setup
         {
             if (prompt == null || prompt.gameObject.scene != scene) continue;
             var serializedPrompt = new SerializedObject(prompt);
-            serializedPrompt.FindProperty("uiText").objectReferenceValue = tutorialText;
+            serializedPrompt.FindProperty("uiManager").objectReferenceValue = uiManager;
             serializedPrompt.ApplyModifiedPropertiesWithoutUndo();
         }
     }
@@ -312,7 +312,7 @@ public static class GameplayScene03Setup
             player.AddComponent<PlayerAnimatorBridge>();
         player.AddComponent<HealthSystem>();
         var pc = player.AddComponent<PlayerController>();
-        var groundCheck = new GameObject("GroundCheck"); groundCheck.transform.SetParent(player.transform); groundCheck.transform.localPosition = new Vector3(0, -0.98f, 0);
+        var groundCheck = new GameObject("GroundCheck"); groundCheck.transform.SetParent(player.transform); groundCheck.transform.localPosition = new Vector3(0, col.offset.y - col.size.y * 0.5f - 0.05f, 0);
         var meleeCheck = new GameObject("MeleeCheck"); meleeCheck.transform.SetParent(player.transform); meleeCheck.transform.localPosition = new Vector3(0.8f, 0, 0);
         var weaponHolder = new GameObject("WeaponHolder"); weaponHolder.transform.SetParent(player.transform);
         weaponHolder.transform.localPosition = new Vector3(0.35f, -0.15f, 0f); weaponHolder.transform.localScale = Vector3.one * 0.15f;
@@ -365,6 +365,26 @@ public static class GameplayScene03Setup
         wps.GetArrayElementAtIndex(0).objectReferenceValue = a.transform; wps.GetArrayElementAtIndex(1).objectReferenceValue = b.transform; aiSo.ApplyModifiedPropertiesWithoutUndo();
         enemy.SetActive(false);
         return enemy;
+    }
+
+    private static void CreateKeyFragment(int id, string location, Vector3 position)
+    {
+        var go = new GameObject($"KeyFragment_{id}_{location}");
+        Undo.RegisterCreatedObjectUndo(go, "Create Key Fragment");
+        go.transform.position = position;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = LoadSprite("Assets/SpaceRunner/Other sprites/Diamond.png");
+        if (sr.sprite == null) sr.sprite = WhiteSprite();
+        sr.color = new Color(0.2f, 0.9f, 1f, 1f);
+        sr.sortingOrder = 7;
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(0.8f, 0.8f);
+        var fragment = go.AddComponent<KeyFragment>();
+        var so = new SerializedObject(fragment);
+        so.FindProperty("id").intValue = id;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        go.AddComponent<FloatBob>();
     }
 
     private static void CreateProp(string name, string assetPath, Vector3 pos, int score, float heal)
@@ -482,7 +502,7 @@ public static class GameplayScene03Setup
             objectName == "BossArenaPlaceholder" || objectName == "BossArenaSign" || objectName.StartsWith("Enemy_") ||
             objectName.StartsWith("WP_") || objectName.StartsWith("Hazard_") ||
             objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
-            objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") ||
+            objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") || objectName.StartsWith("KeyFragment_") ||
             objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("WaveTrigger_");
     }
 }

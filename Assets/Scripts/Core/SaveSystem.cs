@@ -17,18 +17,20 @@ public class SaveData
     public int score; // Puntuación acumulada
     public Vector2 lastCheckpointPosition; // Última terminal tocada
     public int currentZoneIndex; // Índice de zona actual (para spawn correcto)
+    public List<int> keyFragments = new List<int>();
 
     // Constructor por defecto
     public SaveData() { }
 
     // Constructor con datos
-    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex)
+    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex, List<int> keys = null)
     {
         this.healthPercentage = healthPct;
         this.reboots = reboots;
         this.score = score;
         this.lastCheckpointPosition = position;
         this.currentZoneIndex = zoneIndex;
+        this.keyFragments = keys != null ? new List<int>(keys) : new List<int>();
     }
 }
 
@@ -88,9 +90,11 @@ public class SaveSystem
                 // Deserializar de JSON a SaveData
                 // JsonUtility requiere que la clase y sus miembros sean [Serializable]
                 SaveData data = JsonUtility.FromJson<SaveData>(json);
+                if (data == null) return null;
+                if (data.keyFragments == null) data.keyFragments = new List<int>();
 
                 Debug.Log("[SavePartida] Partida cargada exitosamente desde: " + savePath);
-                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}");
+                Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}");
 
                 return data;
             }

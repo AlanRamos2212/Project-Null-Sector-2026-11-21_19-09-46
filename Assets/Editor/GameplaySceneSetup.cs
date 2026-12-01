@@ -57,12 +57,7 @@ public static class GameplaySceneSetup
         CreateParallaxBackground(camGO.transform);
 
         // Suelo
-        int groundLayer = LayerMask.NameToLayer("Ground");
-        if (groundLayer < 0)
-        {
-            groundLayer = 0; // Default
-            Debug.LogWarning("[Setup] La capa 'Ground' no existe. Asigna la capa Ground al objeto Ground y al groundLayer del Player en el Inspector.");
-        }
+        int groundLayer = EnsureLayer("Ground");
 
         // Tilemap visual (RunnerTileSet)
         var gridGO = new GameObject("Grid", typeof(Grid));
@@ -196,6 +191,7 @@ public static class GameplaySceneSetup
         CreateProp("Prop_Energy_2", "Assets/SpaceRunner/Other sprites/EnergyPack.png", new Vector3(30f, 1.8f, 0f), 6, 0, 25f, true);
         CreateProp("Prop_Diamond_4", "Assets/SpaceRunner/Other sprites/Diamond.png", new Vector3(35f, 0.5f, 0f), 6, 10, 0f, true);
         CreateProp("Prop_Shards_3", "Assets/SpaceRunner/Other sprites/RockShards.png", new Vector3(32f, -2.4f, 0f), 1);
+        CreateKeyFragment(0, "Parkour", new Vector3(18f, 2.1f, 0f));
 
         // Player (SpaceRunner Astronaut)
         var player = new GameObject("Player");
@@ -233,7 +229,7 @@ public static class GameplaySceneSetup
         // GroundCheck / MeleeCheck
         var groundCheck = new GameObject("GroundCheck");
         groundCheck.transform.SetParent(player.transform);
-        groundCheck.transform.localPosition = new Vector3(0, -0.98f, 0);
+        groundCheck.transform.localPosition = new Vector3(0, col.offset.y - col.size.y * 0.5f - 0.05f, 0);
 
         var meleeCheck = new GameObject("MeleeCheck");
         meleeCheck.transform.SetParent(player.transform);
@@ -438,6 +434,26 @@ public static class GameplaySceneSetup
         }
     }
 
+    private static void CreateKeyFragment(int id, string location, Vector3 position)
+    {
+        var go = new GameObject($"KeyFragment_{id}_{location}");
+        Undo.RegisterCreatedObjectUndo(go, "Create Key Fragment");
+        go.transform.position = position;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = LoadSprite("Assets/SpaceRunner/Other sprites/Diamond.png");
+        if (sr.sprite == null) sr.sprite = CreateWhiteSprite();
+        sr.color = new Color(0.2f, 0.9f, 1f, 1f);
+        sr.sortingOrder = 7;
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(0.8f, 0.8f);
+        var fragment = go.AddComponent<KeyFragment>();
+        var so = new SerializedObject(fragment);
+        so.FindProperty("id").intValue = id;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        go.AddComponent<FloatBob>();
+    }
+
     private static void CreatePlatformCollider(string name, Vector3 pos, Vector3 scale, int layer)
     {
         var go = new GameObject(name, typeof(BoxCollider2D));
@@ -599,7 +615,7 @@ public static class GameplaySceneSetup
         {
             if (prompt == null || prompt.gameObject.scene != SceneManager.GetActiveScene()) continue;
             var pSo = new SerializedObject(prompt);
-            pSo.FindProperty("uiText").objectReferenceValue = tutText;
+            pSo.FindProperty("uiManager").objectReferenceValue = ui;
             pSo.ApplyModifiedPropertiesWithoutUndo();
         }
     }
@@ -679,6 +695,24 @@ public static class GameplaySceneSetup
         return list.ToArray();
     }
 
+    private static int EnsureLayer(string layerName)
+    {
+        int layer = LayerMask.NameToLayer(layerName);
+        if (layer >= 0) return layer;
+        var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+        var layers = tagManager.FindProperty("layers");
+        for (int i = 8; i < layers.arraySize; i++)
+        {
+            var entry = layers.GetArrayElementAtIndex(i);
+            if (!string.IsNullOrEmpty(entry.stringValue)) continue;
+            entry.stringValue = layerName;
+            tagManager.ApplyModifiedProperties();
+            return i;
+        }
+        Debug.LogWarning("No free layer slot for " + layerName);
+        return 0;
+    }
+
     private static bool HasGeneratedContent(Scene scene)
     {
         if (HasEnemyComponents(scene)) return true;
@@ -729,6 +763,6 @@ public static class GameplaySceneSetup
             objectName.StartsWith("Hazard_") || objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
             objectName.StartsWith("Prop_") || objectName.StartsWith("TutorialZone") ||
             objectName.StartsWith("WeaponPickup") || objectName.StartsWith("Checkpoint") ||
-            objectName.StartsWith("ZoneActivator") || objectName.StartsWith("BG_");
+            objectName.StartsWith("KeyFragment_") || objectName.StartsWith("ZoneActivator") || objectName.StartsWith("BG_");
     }
 }
