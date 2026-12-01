@@ -1,5 +1,4 @@
 ﻿using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -56,9 +55,17 @@ public class MenuManager : MonoBehaviour
     public void OnNewGame()
     {
         Debug.Log("[Menu] Nueva partida seleccionada.");
-        // AquÃ­ se podrÃ­a pedir nombre de jugador, etc.
-        // Cargar escena 02_SubnivelesCorp (tutorial/whitebox)
-        SceneManager.LoadScene("02_SubnivelesCorp");
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager == null)
+        {
+            Debug.LogError("[Menu] Cannot start a new game because GameManager is missing.");
+            return;
+        }
+
+        gameManager.StartNewGame("02_SubnivelesCorp");
     }
 
     /// <summary>
@@ -68,20 +75,17 @@ public class MenuManager : MonoBehaviour
     {
         Debug.Log("[Menu] Cargar partida seleccionada.");
 
-        // Verificar si hay save file
-        // SaveSystem saveSys = FindAnyObjectByType<SaveSystem>();
-        // if (saveSys.HasSaveFile())
-        // {
-        //     SceneManager.LoadScene(3); // Escena donde comienza el jugador cargado
-        // }
-        // else
-        // {
-        //     Debug.Log("[Menu] No hay partidas guardadas.");
-        //     // Mostrar mensaje al usuario
-        // }
-        
-        // Por mientras, cargar escena del tutorial como placeholder
-        SceneManager.LoadScene("02_SubnivelesCorp");
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null)
+            gameManager = FindAnyObjectByType<GameManager>();
+
+        if (gameManager == null)
+        {
+            Debug.LogError("[Menu] Cannot load a saved game because GameManager is missing.");
+            return;
+        }
+
+        gameManager.LoadSavedGame();
     }
 
     /// <summary>

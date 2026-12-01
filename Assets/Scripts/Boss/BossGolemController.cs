@@ -63,7 +63,6 @@ public sealed class BossGolemController : MonoBehaviour
     [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.72f;
 
     [Header("Colapso/Victoria")]
-    [SerializeField] private string nextSceneName = "05_NuevaZona";
     [SerializeField, Min(0f)] private float collapseDelay = 0.8f;
     [SerializeField, Min(0f)] private float fallWaitTimeout = 4f;
     [SerializeField] private float fallYThreshold = -12f;
@@ -899,10 +898,7 @@ public sealed class BossGolemController : MonoBehaviour
         uiManager?.DimScreen(1f, 0.6f);
         yield return new WaitForSecondsRealtime(0.7f);
 
-        if (gameManager != null)
-            gameManager.LoadScene(nextSceneName);
-        else
-            UnityEngine.SceneManagement.SceneManager.LoadScene(nextSceneName);
+        GameManager.Instance?.RequestVictory();
     }
 
     private void CollapseArenaFloor()

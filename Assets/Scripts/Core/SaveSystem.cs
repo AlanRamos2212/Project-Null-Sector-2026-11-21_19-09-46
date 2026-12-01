@@ -16,14 +16,15 @@ public class SaveData
     public int reboots; // Cantidad de reinicios fallidos restantes
     public int score; // Puntuación acumulada
     public Vector2 lastCheckpointPosition; // Última terminal tocada
-    public int currentZoneIndex; // Índice de zona actual (para spawn correcto)
+    public int currentZoneIndex; // Build Settings index for the saved scene
+    public string sceneName;
     public List<int> keyFragments = new List<int>();
 
     // Constructor por defecto
     public SaveData() { }
 
     // Constructor con datos
-    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex, List<int> keys = null)
+    public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex, List<int> keys = null, string sceneName = "")
     {
         this.healthPercentage = healthPct;
         this.reboots = reboots;
@@ -31,6 +32,7 @@ public class SaveData
         this.lastCheckpointPosition = position;
         this.currentZoneIndex = zoneIndex;
         this.keyFragments = keys != null ? new List<int>(keys) : new List<int>();
+        this.sceneName = sceneName;
     }
 }
 

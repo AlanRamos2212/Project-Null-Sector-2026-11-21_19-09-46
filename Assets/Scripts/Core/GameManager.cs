@@ -58,6 +58,8 @@ public class GameManager : MonoBehaviour
     private Vector2 initialSpawnPosition;
     private bool hasCheckpoint;
     private bool preserveRunStateOnNextLoad;
+    private bool resetRunStateOnNextLoad;
+    private SaveData pendingLoadedSaveData;
     public int Reboots => reboots;
 
     private void Awake()
@@ -127,8 +129,14 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
 
         bool preserveRunState = preserveRunStateOnNextLoad;
+        bool resetRunState = resetRunStateOnNextLoad;
         preserveRunStateOnNextLoad = false;
-        if (!preserveRunState)
+        resetRunStateOnNextLoad = false;
+        if (resetRunState)
+        {
+            ResetRunState();
+        }
+        else if (!preserveRunState)
         {
             // Fresh loads/retries start clean; room portals keep the current run.
             reboots = maxReboots;
@@ -167,6 +175,23 @@ public class GameManager : MonoBehaviour
                 healthSystem.OnHealthChanged += OnHealthChangedHandler;
                 healthSystem.OnDeath += HandlePlayerDeath;
             }
+        }
+
+        if (pendingLoadedSaveData != null)
+        {
+            SaveData loadedData = pendingLoadedSaveData;
+            pendingLoadedSaveData = null;
+            lastCheckpointPosition = loadedData.lastCheckpointPosition;
+            hasCheckpoint = true;
+            if (playerController != null)
+                playerController.transform.position = loadedData.lastCheckpointPosition;
+            else
+                Debug.LogWarning("[GameManager] Saved position could not be restored; PlayerController is missing.");
+
+            if (healthSystem != null)
+                healthSystem.SetHealth(loadedData.healthPercentage);
+            else
+                Debug.LogWarning("[GameManager] Saved health could not be restored; HealthSystem is missing.");
         }
 
         uiManager = FindAnyObjectByType<UIManager>();
@@ -370,6 +395,90 @@ public class GameManager : MonoBehaviour
         OnKeysChanged?.Invoke(collectedKeys.Count);
     }
 
+    public void StartNewGame(string sceneName)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            Debug.LogWarning($"[GameManager] New game scene is not available: '{sceneName}'.");
+            return;
+        }
+
+        if (saveSystem == null)
+            saveSystem = new SaveSystem();
+        saveSystem.DeleteSave();
+
+        pendingLoadedSaveData = null;
+        preserveRunStateOnNextLoad = false;
+        resetRunStateOnNextLoad = true;
+        LoadScene(sceneName);
+    }
+
+    public bool LoadSavedGame()
+    {
+        if (saveSystem == null)
+            saveSystem = new SaveSystem();
+        if (!saveSystem.HasSaveFile())
+        {
+            Debug.LogWarning("[GameManager] No saved game is available to load.");
+            return false;
+        }
+
+        SaveData data = saveSystem.Load();
+        if (data == null)
+        {
+            Debug.LogError("[GameManager] Saved game data could not be read.");
+            return false;
+        }
+
+        bool loadByName = !string.IsNullOrWhiteSpace(data.sceneName) &&
+            Application.CanStreamedLevelBeLoaded(data.sceneName);
+        bool loadByIndex = !loadByName &&
+            data.currentZoneIndex > 0 &&
+            data.currentZoneIndex < SceneManager.sceneCountInBuildSettings &&
+            !string.IsNullOrEmpty(SceneUtility.GetScenePathByBuildIndex(data.currentZoneIndex));
+        const string fallbackScene = "02_SubnivelesCorp";
+        if (!loadByName && !loadByIndex && !Application.CanStreamedLevelBeLoaded(fallbackScene))
+        {
+            Debug.LogError("[GameManager] Saved scene and fallback gameplay scene are unavailable.");
+            return false;
+        }
+
+        score = Mathf.Max(0, data.score);
+        reboots = Mathf.Clamp(data.reboots, 0, maxReboots);
+        collectedKeys.Clear();
+        if (data.keyFragments != null)
+        {
+            foreach (int keyId in data.keyFragments)
+            {
+                if (keyId >= 0 && keyId < KeyFragmentCount)
+                    collectedKeys.Add(keyId);
+            }
+        }
+
+        pendingLoadedSaveData = data;
+        resetRunStateOnNextLoad = false;
+        preserveRunStateOnNextLoad = true;
+        Time.timeScale = 1f;
+        AudioManager.Instance?.StopMusic();
+        if (loadByName)
+            SceneManager.LoadScene(data.sceneName);
+        else if (loadByIndex)
+            SceneManager.LoadScene(data.currentZoneIndex);
+        else
+            SceneManager.LoadScene(fallbackScene);
+        return true;
+    }
+
+    private void ResetRunState()
+    {
+        score = 0;
+        reboots = maxReboots;
+        collectedKeys.Clear();
+        CurrentWeaponName = string.Empty;
+        hasCheckpoint = false;
+        lastCheckpointPosition = Vector2.zero;
+    }
+
     /// <summary>
     /// Establece la cantidad de reinicios restantes (clamp 0..maxReboots).
     /// </summary>
@@ -480,7 +589,15 @@ public class GameManager : MonoBehaviour
         Vector2 pos = playerController != null ? (Vector2)playerController.transform.position : lastCheckpointPosition;
         float hp = healthSystem != null ? healthSystem.GetHealthPercentage : 1f;
 
-        SaveData data = new SaveData(hp, reboots, score, pos, 0, new List<int>(collectedKeys));
+        Scene activeScene = SceneManager.GetActiveScene();
+        SaveData data = new SaveData(
+            hp,
+            reboots,
+            score,
+            pos,
+            activeScene.buildIndex,
+            new List<int>(collectedKeys),
+            activeScene.name);
         saveSystem.Save(data);
     }
 

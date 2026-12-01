@@ -71,8 +71,9 @@ public static class GameplayScene04Setup
         var player = CreatePlayer(groundLayer);
         CreateSimpleHUD();
 
-        var boss = CreateBoss(player.transform);
-        CreateBossTrigger(boss);
+        BossGate exitGate = CreateBossExitGate();
+        var boss = CreateBoss(player.transform, exitGate);
+        EnsureBossWaveFlow(scene, boss.GetComponent<BossGolemController>());
         CreateSparkEmitter("SparkEmitter_L", new Vector3(6f, 2.5f, 0f));
         CreateSparkEmitter("SparkEmitter_R", new Vector3(22f, 2.5f, 0f));
         CreateVoiceZone("VoiceZone_Boss", new Vector3(8f, -1.5f, 0f), "LA VOZ: Firma masiva detectada. El Golem no debe alcanzarte.", 5f);
@@ -188,6 +189,8 @@ public static class GameplayScene04Setup
                 }
             }
         }
+
+        EnsureBossWaveFlow(scene, bossController);
 
         if (bossController != null)
         {
@@ -554,7 +557,27 @@ public static class GameplayScene04Setup
         return player;
     }
 
-    private static GameObject CreateBoss(Transform player)
+    private static BossGate CreateBossExitGate()
+    {
+        var gate = CreateBox(
+            "BossExitGate",
+            new Vector3(28.5f, -0.75f, 0f),
+            new Vector3(1.2f, 3.2f, 1f),
+            new Color(1f, 0.22f, 0.08f, 0.95f));
+        var collider = gate.AddComponent<BoxCollider2D>();
+        var bossGate = gate.AddComponent<BossGate>();
+        var so = new SerializedObject(bossGate);
+        so.FindProperty("requiresAllKeys").boolValue = false;
+        so.FindProperty("blockingCollider").objectReferenceValue = collider;
+        so.FindProperty("gateVisual").objectReferenceValue = gate.transform;
+        var lights = so.FindProperty("lockLights");
+        lights.arraySize = 1;
+        lights.GetArrayElementAtIndex(0).objectReferenceValue = gate.GetComponent<SpriteRenderer>();
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return bossGate;
+    }
+
+    private static GameObject CreateBoss(Transform player, BossGate exitGate)
     {
         var boss = new GameObject("Boss_MechaGolem"); Undo.RegisterCreatedObjectUndo(boss, "Create Boss");
         boss.transform.position = new Vector3(18f, 2.5f, 0f);
@@ -580,6 +603,7 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("animator").objectReferenceValue = animator;
         bcSo.FindProperty("healthSystem").objectReferenceValue = hs;
         bcSo.FindProperty("playerTarget").objectReferenceValue = player;
+        bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
         bcSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -587,17 +611,126 @@ public static class GameplayScene04Setup
         return boss;
     }
 
-    private static void CreateBossTrigger(GameObject boss)
+    private static void EnsureBossWaveFlow(Scene scene, BossGolemController bossController)
     {
-        var trigger = CreateBox("BossArenaTrigger", new Vector3(10f, -1.5f, 0f), new Vector3(2f, 4f, 1f), new Color(1f, 0.2f, 0.2f, 0.1f));
-        var col = trigger.AddComponent<BoxCollider2D>(); col.isTrigger = true; col.size = Vector2.one;
-        var activator = trigger.AddComponent<ZoneActivator>();
-        var so = new SerializedObject(activator);
-        var targets = so.FindProperty("targets"); targets.arraySize = 1; targets.GetArrayElementAtIndex(0).objectReferenceValue = boss;
-        so.FindProperty("oneShot").boolValue = true;
-        so.FindProperty("tutorialMessage").stringValue = "ALERTA: Golem detectado. Lee cada señal y esquiva antes de contraatacar.";
-        so.FindProperty("messageDuration").floatValue = 3.5f;
+        if (bossController == null) return;
+
+        BossGate exitGate = FindSceneComponent<BossGate>(scene);
+        if (exitGate == null)
+            exitGate = CreateBossExitGate();
+
+        var bossSo = new SerializedObject(bossController);
+        var exitGateProperty = bossSo.FindProperty("exitGate");
+        if (exitGateProperty != null && exitGateProperty.objectReferenceValue != exitGate)
+        {
+            exitGateProperty.objectReferenceValue = exitGate;
+            bossSo.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(bossController);
+        }
+
+        WaveManager waveManager = FindSceneComponent<WaveManager>(scene);
+        GameObject trigger = waveManager != null ? waveManager.gameObject : null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (trigger == null && (root.name == "BossArenaTrigger" || root.name == "BossWaveTrigger"))
+            {
+                trigger = root;
+                break;
+            }
+        }
+
+        if (trigger == null)
+            trigger = CreateBox("BossWaveTrigger", new Vector3(8.5f, -1.5f, 0f), new Vector3(1.6f, 4f, 1f), new Color(1f, 0.2f, 0.2f, 0.1f));
+
+        var oldActivator = trigger.GetComponent<ZoneActivator>();
+        if (oldActivator != null)
+            Undo.DestroyObjectImmediate(oldActivator);
+
+        var collider = trigger.GetComponent<Collider2D>();
+        if (collider == null)
+            collider = Undo.AddComponent<BoxCollider2D>(trigger);
+        collider.isTrigger = true;
+
+        if (waveManager == null)
+            waveManager = Undo.AddComponent<WaveManager>(trigger);
+
+        var waveSo = new SerializedObject(waveManager);
+        var waves = waveSo.FindProperty("waves");
+        var bossProperty = waveSo.FindProperty("boss");
+        if (bossProperty != null && bossProperty.objectReferenceValue != bossController.gameObject)
+            bossProperty.objectReferenceValue = bossController.gameObject;
+        if (waves != null && waves.arraySize == 0)
+        {
+            ConfigureBossWaves(waveManager, bossController.gameObject, scene);
+        }
+        else
+        {
+            waveSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+        EditorUtility.SetDirty(trigger);
+    }
+
+    private static void ConfigureBossWaves(WaveManager manager, GameObject boss, Scene scene)
+    {
+        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_B.prefab");
+        if (enemyPrefab == null)
+        {
+            manager.enabled = false;
+            Debug.LogError("[Setup04] Missing Assets/Prefabs/Enemy_B.prefab; boss wave flow was disabled.");
+            return;
+        }
+
+        GameObject[] waveOne =
+        {
+            CreateWaveEnemy(enemyPrefab, scene, "BossWave_01_A", new Vector3(12.5f, -1.9f, 0f)),
+            CreateWaveEnemy(enemyPrefab, scene, "BossWave_01_B", new Vector3(14f, -1.9f, 0f))
+        };
+        GameObject[] waveTwo =
+        {
+            CreateWaveEnemy(enemyPrefab, scene, "BossWave_02_A", new Vector3(15.5f, -1.9f, 0f)),
+            CreateWaveEnemy(enemyPrefab, scene, "BossWave_02_B", new Vector3(17f, -1.9f, 0f))
+        };
+        if (waveOne[0] == null || waveOne[1] == null || waveTwo[0] == null || waveTwo[1] == null)
+        {
+            manager.enabled = false;
+            Debug.LogError("[Setup04] One or more wave enemies could not be created; boss wave flow was disabled.");
+            return;
+        }
+
+        var so = new SerializedObject(manager);
+        var waves = so.FindProperty("waves");
+        waves.arraySize = 2;
+        SetWave(waves.GetArrayElementAtIndex(0), "Oleada 1", waveOne);
+        SetWave(waves.GetArrayElementAtIndex(1), "Oleada 2", waveTwo);
+        so.FindProperty("boss").objectReferenceValue = boss;
+        so.FindProperty("startOnPlayerEnter").boolValue = true;
         so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(manager);
+    }
+
+    private static GameObject CreateWaveEnemy(GameObject prefab, Scene scene, string name, Vector3 position)
+    {
+        var enemy = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+        if (enemy == null)
+        {
+            Debug.LogError($"[Setup04] Failed to instantiate wave enemy prefab for '{name}'.");
+            return null;
+        }
+
+        Undo.RegisterCreatedObjectUndo(enemy, "Create " + name);
+        enemy.name = name;
+        enemy.transform.position = position;
+        enemy.SetActive(false);
+        return enemy;
+    }
+
+    private static void SetWave(SerializedProperty wave, string label, GameObject[] enemies)
+    {
+        wave.FindPropertyRelative("label").stringValue = label;
+        var enemyList = wave.FindPropertyRelative("enemies");
+        enemyList.arraySize = enemies.Length;
+        for (int i = 0; i < enemies.Length; i++)
+            enemyList.GetArrayElementAtIndex(i).objectReferenceValue = enemies[i];
     }
 
     private static void CreateSparkEmitter(string name, Vector3 pos)
@@ -795,9 +928,10 @@ public static class GameplayScene04Setup
     {
         return objectName == "Player" || objectName == "Ground" || objectName == "Main Camera" || objectName == "Grid" || objectName == "Tilemap" ||
             objectName == "EventSystem" || objectName == "HUDCanvas" || objectName == "BossArenaTrigger" || objectName == "Boss_MechaGolem" ||
+            objectName == "BossExitGate" || objectName == "BossWaveTrigger" ||
             objectName.StartsWith("Platform_") || objectName.StartsWith("Wall_") || objectName.StartsWith("Checkpoint_") ||
             objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("SparkEmitter_") ||
-            objectName.StartsWith("KeyFragment_") || objectName.StartsWith("ScenePortal_") ||
+            objectName.StartsWith("KeyFragment_") || objectName.StartsWith("ScenePortal_") || objectName.StartsWith("BossWave_") ||
             objectName.StartsWith("BG_") || objectName.StartsWith("ArenaDressing_");
     }
 }

@@ -1260,7 +1260,7 @@ BoxCollider2D:
   m_UsedByEffector: 0
   m_CompositeOperation: 0
   m_CompositeOrder: 0
-  m_Offset: {x: 0, y: -0.15}
+  m_Offset: {x: 0.025890112, y: 0.02605331}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
@@ -1270,7 +1270,7 @@ BoxCollider2D:
     drawMode: 0
     adaptiveTiling: 0
   m_AutoTiling: 0
-  m_Size: {x: 0.72, y: 1.7}
+  m_Size: {x: 0.9167657, y: 1.1097038}
   m_EdgeRadius: 0
 --- !u!50 &115605875
 Rigidbody2D:
@@ -11579,7 +11579,7 @@ Sprite:
       height: 1
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
-    settingsRaw: 3136
+    settingsRaw: 64
     uvTransform: {x: 1, y: 0.5, z: 1, w: 0.5}
     downscaleMultiplier: 1
   m_AtlasRD:
@@ -16975,7 +16975,7 @@ Transform:
   m_GameObject: {fileID: 826131582}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.98, z: 0}
+  m_LocalPosition: {x: 0, y: -0.452, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17173,8 +17173,8 @@ Transform:
   m_GameObject: {fileID: 916551994}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 12.11, y: -0.75, z: 0}
-  m_LocalScale: {x: 2, y: 4, z: 1}
+  m_LocalPosition: {x: 12.11, y: 6.47, z: 0}
+  m_LocalScale: {x: 2.4242, y: 19.519659, z: 1.2121}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -22383,7 +22383,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TutorialPrompt
   message: 'Esquiva el aviso naranja. La linea roja marca el laser: sal de su altura
     antes del impacto y ataca durante la recuperacion.'
+  uiManager: {fileID: 0}
   uiText: {fileID: 1894918037}
+  duration: 3
   hideOnExit: 1
 --- !u!61 &1049182610
 BoxCollider2D:
@@ -28034,6 +28036,8 @@ MonoBehaviour:
   bossHealthFill: {fileID: 0}
   bossHealthText: {fileID: 0}
   bossHealthBarSpeed: 1.8
+  screenDimGroup: {fileID: 0}
+  screenDimImage: {fileID: 0}
 --- !u!114 &1612928700
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42855,6 +42859,7 @@ MonoBehaviour:
   animator: {fileID: 2029444951}
   healthSystem: {fileID: 2029444950}
   playerTarget: {fileID: 115605868}
+  exitGate: {fileID: 0}
   appearFallbackDuration: 1.5
   idleDuration: 2
   telegraphDuration: 0.8
@@ -42870,8 +42875,18 @@ MonoBehaviour:
   laserBeamDuration: 0.9
   laserRange: 25
   laserThickness: 0.75
+  sweepDamage: 20
+  sweepRange: 14
+  sweepDuration: 0.7
+  sweepHeight: 1.4
   phaseTwoHealthThreshold: 0.5
   phaseTwoTimingMultiplier: 0.75
+  maxAggressionTime: 75
+  maxTimeAggressionMultiplier: 0.72
+  nextSceneName: 05_NuevaZona
+  collapseDelay: 0.8
+  fallWaitTimeout: 4
+  fallYThreshold: -12
   victoryDelayAfterDeath: 1.35
   attackShakeDuration: 0.18
   attackShakeIntensity: 0.12
