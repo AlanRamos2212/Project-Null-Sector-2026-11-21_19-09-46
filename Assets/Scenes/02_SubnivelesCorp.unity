@@ -816,8 +816,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5158a4b1a59a2ef409599fcf41794c28, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialPrompt
-  message: RUTA VERTICAL // Encadena saltos cortos. El fragmento fucsia registra
-    acceso permanente.
+  message: RUTA VERTICAL // Encadena saltos cortos. El fragmento fucsia registra acceso
+    permanente.
   uiManager: {fileID: 228392432}
   uiText: {fileID: 0}
   duration: 5
@@ -3577,7 +3577,7 @@ MonoBehaviour:
     version: 2
     RefIds:
     - rid: -2
-      type: {class: , ns: , asm: }
+      type: {class: '', ns: '', asm: ''}
     - rid: 8361986717657071616
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
@@ -3587,7 +3587,8 @@ MonoBehaviour:
         m_Provider2DCache:
           rid: 8978329417035284554
     - rid: 8978329417035284554
-      type: {class: 'Provider2DCache`1[[UnityEngine.Rendering.Universal.Light2DProvider, Unity.RenderPipelines.Universal.2D.Runtime]]', ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      type: {class: 'Provider2DCache`1[[UnityEngine.Rendering.Universal.Light2DProvider,
+          Unity.RenderPipelines.Universal.2D.Runtime]]', ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_Cache: []
 --- !u!4 &730551222
@@ -4082,6 +4083,7 @@ MonoBehaviour:
   requiresSecretKey: 0
   requiresBossKey: 0
   lockedMessage: Acceso bloqueado. Necesitas la llave.
+  targetSpawnPointName: 
   useArrivalPosition: 1
   arrivalPosition: {x: -2, y: -1.5}
 --- !u!61 &760014944
@@ -4201,6 +4203,37 @@ Transform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 45, y: -1.5, z: 0}
   m_LocalScale: {x: 1.5, y: 2.5, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &765744888
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 765744889}
+  m_Layer: 0
+  m_Name: Spawn_From03
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &765744889
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 765744888}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 43, y: -1.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -6711,7 +6744,7 @@ Sprite:
       height: 1
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
-    settingsRaw: 64
+    settingsRaw: 3136
     uvTransform: {x: 1, y: 0.5, z: 1, w: 0.5}
     downscaleMultiplier: 1
   m_AtlasRD:
@@ -7687,6 +7720,7 @@ SceneRoots:
   - {fileID: 1528237770}
   - {fileID: 1796484993}
   - {fileID: 500886762}
+  - {fileID: 765744889}
   - {fileID: 25753817}
   - {fileID: 1987937115}
   - {fileID: 1887563172}

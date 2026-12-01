@@ -18032,6 +18032,105 @@ Material:
     - _RendererColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!1 &916247431
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 916247434}
+  - component: {fileID: 916247433}
+  - component: {fileID: 916247432}
+  m_Layer: 0
+  m_Name: ReturnTo03
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &916247432
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 916247431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 176fc288c05cfde46b6938eb7b17c870, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoalZone
+  sceneToLoad: 03_SubnivelesCorp
+  delay: 0.5
+  message: Regresando al Subnivel 03...
+  triggerVictory: 0
+  requiresSecretKey: 0
+  requiresBossKey: 0
+  lockedMessage: Acceso bloqueado. Necesitas la llave.
+  targetSpawnPointName: Spawn_From04
+--- !u!61 &916247433
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 916247431}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 1
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0, y: 0}
+    oldSize: {x: 0, y: 0}
+    newSize: {x: 0, y: 0}
+    adaptiveTilingThreshold: 0
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 1.5, y: 3}
+  m_EdgeRadius: 0
+--- !u!4 &916247434
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 916247431}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -6.87, y: -1, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &916551994
 GameObject:
   m_ObjectHideFlags: 0
@@ -28992,8 +29091,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5158a4b1a59a2ef409599fcf41794c28, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialPrompt
-  message: "PUERTA DE ACCESO // Re\xFAne los 5 fragmentos fucsia. La puerta abre
-    al completar el registro."
+  message: "PUERTA DE ACCESO // Re\xFAne los 5 fragmentos fucsia. La puerta abre al
+    completar el registro."
   uiManager: {fileID: 1612928699}
   uiText: {fileID: 0}
   duration: 5
@@ -45460,6 +45559,7 @@ SceneRoots:
   - {fileID: 149312370}
   - {fileID: 1612131431}
   - {fileID: 243235397}
+  - {fileID: 916247434}
   - {fileID: 1047685138}
   - {fileID: 813222251}
   - {fileID: 946159836}

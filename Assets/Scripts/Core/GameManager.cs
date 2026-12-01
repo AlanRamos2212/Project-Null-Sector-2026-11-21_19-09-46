@@ -75,6 +75,7 @@ public class GameManager : MonoBehaviour
     private Vector2 pendingRoomSpawnPosition;
     private bool hasPendingRoomSpawnPosition;
     private SaveData pendingLoadedSaveData;
+    private string nextSpawnPointName;
     public int Reboots => reboots;
 
     private void Awake()
@@ -200,10 +201,12 @@ public class GameManager : MonoBehaviour
             }
         }
 
+<<<<<<< HEAD
         uiManager = FindAnyObjectByType<UIManager>();
         if (CurrentState != GameState.Playing && CurrentState != GameState.CriticalHardware)
             TransitionToState(GameState.Playing);
 
+        bool appliedLoadedSave = pendingLoadedSaveData != null;
         if (pendingLoadedSaveData != null)
         {
             SaveData loadedData = pendingLoadedSaveData;
@@ -239,6 +242,26 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("[GameManager] Room arrival position could not be restored; PlayerController is missing.");
         }
 
+        if (!string.IsNullOrEmpty(nextSpawnPointName))
+        {
+            if (!appliedLoadedSave)
+            {
+                GameObject sp = GameObject.Find(nextSpawnPointName);
+                if (sp != null && playerController != null)
+                {
+                    Vector3 spawnPos = sp.transform.position;
+                    spawnPos.z = playerController.transform.position.z;
+                    playerController.transform.position = spawnPos;
+                    initialSpawnPosition = spawnPos;
+                }
+                else if (sp == null)
+                {
+                    Debug.LogWarning($"[GameManager] Spawn point '{nextSpawnPointName}' not found in scene '{scene.name}'.");
+                }
+            }
+
+            nextSpawnPointName = null;
+        }
         OnRebootsChanged?.Invoke(reboots);
         OnScoreChanged?.Invoke(score);
         if (healthSystem != null)
@@ -687,6 +710,11 @@ public class GameManager : MonoBehaviour
     {
         lastCheckpointPosition = position;
         hasCheckpoint = true;
+    }
+
+    public void SetNextSpawnPoint(string spawnPointName)
+    {
+        nextSpawnPointName = spawnPointName;
     }
 
     public bool LoadRoom(string sceneName)

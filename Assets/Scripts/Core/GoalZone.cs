@@ -16,6 +16,7 @@ public class GoalZone : MonoBehaviour
     [SerializeField] private string lockedMessage = "Acceso bloqueado. Necesitas la llave.";
     [SerializeField] private bool useArrivalPosition;
     [SerializeField] private Vector2 arrivalPosition;
+    [SerializeField] private string targetSpawnPointName = "";
 
     private bool triggered;
 
@@ -69,6 +70,9 @@ public class GoalZone : MonoBehaviour
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm != null)
         {
+            if (!string.IsNullOrEmpty(targetSpawnPointName))
+                gm.SetNextSpawnPoint(targetSpawnPointName);
+
             bool loaded = useArrivalPosition
                 ? gm.LoadRoom(sceneToLoad, arrivalPosition)
                 : gm.LoadRoom(sceneToLoad);

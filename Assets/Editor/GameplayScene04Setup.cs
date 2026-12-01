@@ -103,6 +103,70 @@ public static class GameplayScene04Setup
         Debug.Log("[Setup] 04_BossArena creada.");
     }
 
+    [MenuItem("Tools/Setup Gameplay Scene 04/Add Return To 03")]
+    public static void AddReturnTo03()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (!scene.path.EndsWith("04_BossArena.unity"))
+        {
+            if (System.IO.File.Exists(ScenePath))
+                scene = EditorSceneManager.OpenScene(ScenePath);
+            else
+            {
+                Debug.LogWarning("[Setup04] AddReturnTo03: scene 04_BossArena not found.");
+                return;
+            }
+        }
+
+        GameObject existing = FindSceneObjectByName(scene, "ReturnTo03");
+        if (existing != null)
+        {
+            var existingGoal = existing.GetComponent<GoalZone>();
+            if (existingGoal != null)
+            {
+                var existingSo = new SerializedObject(existingGoal);
+                var spawnProp = existingSo.FindProperty("targetSpawnPointName");
+                if (spawnProp != null && string.IsNullOrEmpty(spawnProp.stringValue))
+                {
+                    spawnProp.stringValue = "Spawn_From04";
+                    existingSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(existingGoal);
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    EditorSceneManager.SaveScene(scene);
+                }
+            }
+
+            EnsureSpawnPointInScene("Assets/Scenes/03_SubnivelesCorp.unity", "Spawn_From04", "04_BossArena");
+            OpenScene04();
+            Debug.Log("[Setup04] AddReturnTo03: ReturnTo03 already exists; ensured targetSpawnPointName/spawn point.");
+            return;
+        }
+
+        var go = new GameObject("ReturnTo03");
+        Undo.RegisterCreatedObjectUndo(go, "Create ReturnTo03");
+        go.transform.position = new Vector3(-8f, -1f, 0f);
+
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.5f, 3f);
+
+        var goal = go.AddComponent<GoalZone>();
+        var so = new SerializedObject(goal);
+        so.FindProperty("sceneToLoad").stringValue = "03_SubnivelesCorp";
+        so.FindProperty("delay").floatValue = 0.5f;
+        so.FindProperty("message").stringValue = "Regresando al Subnivel 03...";
+        so.FindProperty("triggerVictory").boolValue = false;
+        so.FindProperty("targetSpawnPointName").stringValue = "Spawn_From04";
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+
+        EnsureSpawnPointInScene("Assets/Scenes/03_SubnivelesCorp.unity", "Spawn_From04", "04_BossArena");
+        OpenScene04();
+        Debug.Log("[Setup04] AddReturnTo03 complete. ReturnTo03 created.");
+    }
+
     [MenuItem("Tools/Setup Gameplay Scene 04/Ensure Polish")]
     public static void EnsurePolish()
     {
@@ -576,6 +640,83 @@ public static class GameplayScene04Setup
             EditorUtility.SetDirty(gameManager);
             Debug.Log("[Setup04] Wired UIManager to GameManager.");
         }
+    }
+
+    private static GameObject FindSceneObjectByName(Scene scene, string name)
+    {
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
+        foreach (var go in objects)
+        {
+            if (go != null && go.scene == scene && go.name == name)
+                return go;
+        }
+
+        return null;
+    }
+
+    private static Scene OpenScene04()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (scene.path.EndsWith("04_BossArena.unity"))
+            return scene;
+
+        if (System.IO.File.Exists(ScenePath))
+            return EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+        return EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+    }
+
+    private static GameObject FindGoalZoneToScene(Scene scene, string targetSceneName)
+    {
+        var goals = Object.FindObjectsByType<GoalZone>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var goal in goals)
+        {
+            if (goal == null || goal.gameObject.scene != scene) continue;
+            var so = new SerializedObject(goal);
+            var prop = so.FindProperty("sceneToLoad");
+            if (prop != null && prop.stringValue == targetSceneName)
+                return goal.gameObject;
+        }
+
+        var byName = FindSceneObjectByName(scene, "GoalZone");
+        if (byName != null && byName.GetComponent<GoalZone>() != null)
+            return byName;
+
+        return null;
+    }
+
+    private static void EnsureSpawnPointInScene(string scenePath, string spawnPointName, string forwardSceneName)
+    {
+        if (string.IsNullOrEmpty(scenePath) || string.IsNullOrEmpty(spawnPointName))
+            return;
+
+        if (!System.IO.File.Exists(scenePath))
+        {
+            Debug.LogWarning($"[Setup04] EnsureSpawnPointInScene: scene not found '{scenePath}'.");
+            return;
+        }
+
+        Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        if (FindSceneObjectByName(scene, spawnPointName) != null)
+            return;
+
+        Vector3 spawnPos = new Vector3(0f, -1.5f, 0f);
+        GameObject goal = FindGoalZoneToScene(scene, forwardSceneName);
+        if (goal != null)
+        {
+            spawnPos = goal.transform.position + new Vector3(-2f, 0f, 0f);
+        }
+        else
+        {
+            Debug.LogWarning($"[Setup04] EnsureSpawnPointInScene: GoalZone to '{forwardSceneName}' not found in '{scenePath}'. Placing '{spawnPointName}' at fallback position.");
+        }
+
+        var spawn = new GameObject(spawnPointName);
+        Undo.RegisterCreatedObjectUndo(spawn, "Create Spawn Point");
+        spawn.transform.position = spawnPos;
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[Setup04] Created spawn point '{spawnPointName}' in '{scenePath}' at {spawnPos}.");
     }
 
     private static T FindSceneComponent<T>(Scene scene) where T : Component
@@ -1200,6 +1341,6 @@ public static class GameplayScene04Setup
             objectName.StartsWith("Platform_") || objectName.StartsWith("Wall_") || objectName.StartsWith("Checkpoint_") ||
             objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("SparkEmitter_") ||
             objectName.StartsWith("KeyFragment_") || objectName.StartsWith("ScenePortal_") || objectName.StartsWith("BossWave_") ||
-            objectName.StartsWith("BG_") || objectName.StartsWith("ArenaDressing_");
+            objectName.StartsWith("BG_") || objectName.StartsWith("ArenaDressing_") || objectName == "ReturnTo03";
     }
 }

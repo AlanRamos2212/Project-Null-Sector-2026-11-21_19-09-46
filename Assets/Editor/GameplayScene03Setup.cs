@@ -205,6 +205,62 @@ public static class GameplayScene03Setup
         Debug.Log($"[Setup03] AddBossKeyGate complete. keyCreated={keyCreated}, gateCreated={gateCreated}, goalFound={goal != null}.");
     }
 
+    [MenuItem("Tools/Setup Gameplay Scene 03/Add Return To 02")]
+    public static void AddReturnTo02()
+    {
+        Scene scene = OpenScene03();
+
+        GameObject existing = FindSceneObjectByName(scene, "ReturnTo02");
+        if (existing != null)
+        {
+            var existingGoal = existing.GetComponent<GoalZone>();
+            if (existingGoal != null)
+            {
+                var existingSo = new SerializedObject(existingGoal);
+                var spawnProp = existingSo.FindProperty("targetSpawnPointName");
+                if (spawnProp != null && string.IsNullOrEmpty(spawnProp.stringValue))
+                {
+                    spawnProp.stringValue = "Spawn_From03";
+                    existingSo.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(existingGoal);
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    EditorSceneManager.SaveScene(scene);
+                }
+            }
+
+            EnsureSpawnPointInScene("Assets/Scenes/02_SubnivelesCorp.unity", "Spawn_From03", "03_SubnivelesCorp");
+            OpenScene03();
+            Debug.Log("[Setup03] AddReturnTo02: ReturnTo02 already exists; ensured targetSpawnPointName/spawn point.");
+            return;
+        }
+
+        var go = new GameObject("ReturnTo02");
+        Undo.RegisterCreatedObjectUndo(go, "Create ReturnTo02");
+        go.transform.position = new Vector3(-6f, 0f, 0f);
+
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.5f, 3f);
+
+        var goal = go.AddComponent<GoalZone>();
+        var so = new SerializedObject(goal);
+        so.FindProperty("sceneToLoad").stringValue = "02_SubnivelesCorp";
+        so.FindProperty("delay").floatValue = 0.5f;
+        so.FindProperty("message").stringValue = "Regresando al Subnivel 02...";
+        so.FindProperty("triggerVictory").boolValue = false;
+        so.FindProperty("requiresSecretKey").boolValue = false;
+        so.FindProperty("requiresBossKey").boolValue = false;
+        so.FindProperty("targetSpawnPointName").stringValue = "Spawn_From03";
+        so.ApplyModifiedPropertiesWithoutUndo();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+
+        EnsureSpawnPointInScene("Assets/Scenes/02_SubnivelesCorp.unity", "Spawn_From03", "03_SubnivelesCorp");
+        OpenScene03();
+        Debug.Log("[Setup03] AddReturnTo02 complete. ReturnTo02 created.");
+    }
+
     private static void CreateMedkitIfMissing(Scene scene, string name, Vector3 position)
     {
         if (FindSceneObjectByName(scene, name) != null)
@@ -263,6 +319,40 @@ public static class GameplayScene03Setup
             return byName;
 
         return null;
+    }
+
+    private static void EnsureSpawnPointInScene(string scenePath, string spawnPointName, string forwardSceneName)
+    {
+        if (string.IsNullOrEmpty(scenePath) || string.IsNullOrEmpty(spawnPointName))
+            return;
+
+        if (!System.IO.File.Exists(scenePath))
+        {
+            Debug.LogWarning($"[Setup03] EnsureSpawnPointInScene: scene not found '{scenePath}'.");
+            return;
+        }
+
+        Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        if (FindSceneObjectByName(scene, spawnPointName) != null)
+            return;
+
+        Vector3 spawnPos = new Vector3(0f, -1.5f, 0f);
+        GameObject goal = FindGoalZoneToScene(scene, forwardSceneName);
+        if (goal != null)
+        {
+            spawnPos = goal.transform.position + new Vector3(-2f, 0f, 0f);
+        }
+        else
+        {
+            Debug.LogWarning($"[Setup03] EnsureSpawnPointInScene: GoalZone to '{forwardSceneName}' not found in '{scenePath}'. Placing '{spawnPointName}' at fallback position.");
+        }
+
+        var spawn = new GameObject(spawnPointName);
+        Undo.RegisterCreatedObjectUndo(spawn, "Create Spawn Point");
+        spawn.transform.position = spawnPos;
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[Setup03] Created spawn point '{spawnPointName}' in '{scenePath}' at {spawnPos}.");
     }
 
     private static bool EnsureBossKey03(Scene scene)
@@ -1140,6 +1230,7 @@ public static class GameplayScene03Setup
             objectName.StartsWith("HazardWarning_") || objectName.StartsWith("Platform_") ||
             objectName.StartsWith("Prop_") || objectName.StartsWith("Checkpoint_") || objectName.StartsWith("KeyFragment_") ||
             objectName.StartsWith("TutorialZone") || objectName.StartsWith("VoiceZone_") || objectName.StartsWith("WaveTrigger_") ||
-            objectName.StartsWith("ScenePortal_") || objectName.StartsWith("BossKey_") || objectName.StartsWith("BossGate_");
+            objectName.StartsWith("ScenePortal_") || objectName.StartsWith("BossKey_") || objectName.StartsWith("BossGate_") ||
+            objectName == "ReturnTo02";
     }
 }
