@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -11,8 +12,33 @@ public static class GameplayScene03_5Setup
 {
     private const string ScenePath = "Assets/Scenes/03_5_HabilidadArena.unity";
     private const string EnemyPrefab = "Assets/Prefabs/Enemy_Base.prefab";
+    private const string BackgroundShaderPath = "Assets/Shaders/SkillArenaBackground.shader";
+    private const string BackgroundMaterialPath = "Assets/Materials/SkillArena_03_5_Background.mat";
+
+    [MenuItem("Tools/Setup Gameplay Scene 03_5/Apply Enemy Folder Sprites")]
+    public static void ApplyEnemyFolderSprites()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+        {
+            if (!System.IO.File.Exists(ScenePath))
+            {
+                Debug.LogError("[03_5 Setup] Scene not found: " + ScenePath);
+                return;
+            }
+            scene = EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        int count = ApplyWaveEnemySprites(scene);
+        if (count <= 0) return;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[03_5 Setup] Applied animated enemy sprites from Robot Shooting Game/Enemies to {count} wave enemies.");
+    }
 
     [MenuItem("Tools/Setup Gameplay Scene 03_5/Build Arena")]
+    [MenuItem("Tools/Setup Gameplay Scene 03_5/Polish Background And Waves")]
     public static void Setup()
     {
         Scene scene = OpenScene();
@@ -26,7 +52,9 @@ public static class GameplayScene03_5Setup
         }
 
         EnsureGoalTo04(scene);
+        EnsureArenaBackground(scene);
         EnsureWaveManager(scene, enemyPrefab);
+        ApplyWaveEnemySprites(scene);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -63,44 +91,427 @@ public static class GameplayScene03_5Setup
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    private static void EnsureWaveManager(Scene scene, GameObject enemyPrefab)
+    private static void EnsureArenaBackground(Scene scene)
     {
-        if (FindByName(scene, "WaveManager_03_5") != null) return;
+        Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(BackgroundShaderPath);
+        if (shader == null) shader = Shader.Find("NullSector/SkillArenaBackground");
+        if (shader == null)
+        {
+            Debug.LogError("[03_5 Setup] Skill arena background shader is missing: " + BackgroundShaderPath);
+            return;
+        }
 
-        var root = new GameObject("WaveManager_03_5");
-        Undo.RegisterCreatedObjectUndo(root, "Create WaveManager 03_5");
-        root.transform.position = new Vector3(0f, 0f, 0f);
-        var trigger = root.AddComponent<BoxCollider2D>();
-        trigger.isTrigger = true;
-        trigger.size = new Vector2(6f, 6f);
+        System.IO.Directory.CreateDirectory("Assets/Materials");
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(BackgroundMaterialPath);
+        if (material == null)
+        {
+            material = new Material(shader) { name = "SkillArena_03_5_Background" };
+            AssetDatabase.CreateAsset(material, BackgroundMaterialPath);
+        }
+        else if (material.shader != shader)
+        {
+            material.shader = shader;
+        }
 
-        var wm = root.AddComponent<WaveManager>();
-        var so = new SerializedObject(wm);
-        so.FindProperty("startOnPlayerEnter").boolValue = true;
-        so.FindProperty("nextWaveDelay").floatValue = 1.2f;
+        material.SetColor("_TopColor", new Color(0.035f, 0.075f, 0.18f, 1f));
+        material.SetColor("_BottomColor", new Color(0.006f, 0.014f, 0.045f, 1f));
+        material.SetColor("_GlowColor", new Color(0.02f, 0.68f, 0.78f, 1f));
+        material.SetColor("_RingColor", new Color(0.1f, 0.9f, 0.95f, 1f));
+        material.SetColor("_AccentColor", new Color(0.95f, 0.16f, 0.58f, 1f));
+        material.SetFloat("_Aspect", 4.3f);
+        material.renderQueue = (int)RenderQueue.Background;
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssets();
 
-        SerializedProperty waves = so.FindProperty("waves");
-        waves.arraySize = 3;
-        CreateWave(scene, root.transform, enemyPrefab, waves.GetArrayElementAtIndex(0), "Oleada 1", new[] { new Vector3(6f, -1.5f, 0f), new Vector3(10f, -1.5f, 0f) });
-        CreateWave(scene, root.transform, enemyPrefab, waves.GetArrayElementAtIndex(1), "Oleada 2", new[] { new Vector3(8f, -1.5f, 0f), new Vector3(12f, -1.5f, 0f), new Vector3(16f, -1.5f, 0f) });
-        CreateWave(scene, root.transform, enemyPrefab, waves.GetArrayElementAtIndex(2), "Oleada 3", new[] { new Vector3(7f, -1.5f, 0f), new Vector3(11f, -1.5f, 0f), new Vector3(15f, -1.5f, 0f), new Vector3(19f, -1.5f, 0f) });
-        so.ApplyModifiedPropertiesWithoutUndo();
+        GameObject background = FindByName(scene, "BG_03_5_SkillArena");
+        if (background == null)
+        {
+            background = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            background.name = "BG_03_5_SkillArena";
+            Undo.RegisterCreatedObjectUndo(background, "Create 03_5 Skill Arena Background");
+        }
+
+        Collider backgroundCollider = background.GetComponent<Collider>();
+        if (backgroundCollider != null) Undo.DestroyObjectImmediate(backgroundCollider);
+        background.transform.SetPositionAndRotation(new Vector3(35f, 2f, 80f), Quaternion.identity);
+        background.transform.localScale = new Vector3(146f, 36f, 1f);
+
+        MeshRenderer renderer = background.GetComponent<MeshRenderer>();
+        if (renderer != null)
+        {
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sortingOrder = -1000;
+        }
+
+        GameObject cameraObject = FindByName(scene, "Main Camera");
+        ParallaxLayer parallax = background.GetComponent<ParallaxLayer>();
+        if (parallax == null) parallax = Undo.AddComponent<ParallaxLayer>(background);
+        parallax.Init(cameraObject != null ? cameraObject.transform : null, new Vector2(0.16f, 0.06f));
+        EditorUtility.SetDirty(background);
+        EditorUtility.SetDirty(parallax);
     }
 
-    private static void CreateWave(Scene scene, Transform parent, GameObject enemyPrefab, SerializedProperty waveProp, string label, Vector3[] positions)
+    private static void EnsureWaveManager(Scene scene, GameObject enemyPrefab)
     {
-        waveProp.FindPropertyRelative("label").stringValue = label;
-        SerializedProperty enemies = waveProp.FindPropertyRelative("enemies");
-        enemies.arraySize = positions.Length;
-        for (int i = 0; i < positions.Length; i++)
+        GameObject root = FindByName(scene, "WaveManager_03_5");
+        if (root == null)
         {
-            GameObject enemy = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefab, scene);
-            enemy.name = label.Replace(" ", "") + "_Enemy_" + (i + 1);
-            enemy.transform.position = positions[i];
-            enemy.SetActive(false);
-            Undo.RegisterCreatedObjectUndo(enemy, "Create 03_5 enemy");
-            enemies.GetArrayElementAtIndex(i).objectReferenceValue = enemy;
+            root = new GameObject("WaveManager_03_5");
+            Undo.RegisterCreatedObjectUndo(root, "Create WaveManager 03_5");
+            root.transform.position = Vector3.zero;
+            BoxCollider2D newTrigger = root.AddComponent<BoxCollider2D>();
+            newTrigger.isTrigger = true;
+            newTrigger.size = new Vector2(8f, 7f);
         }
+
+        var trigger = root.GetComponent<BoxCollider2D>();
+        if (trigger == null) trigger = Undo.AddComponent<BoxCollider2D>(root);
+        trigger.isTrigger = true;
+
+        // Remove only enemies generated by the previous version of this setup.
+        // Those objects used OleadaN_Enemy names and would otherwise remain orphaned.
+        RemoveLegacyWaveEnemies(scene);
+
+        WaveManager wm = root.GetComponent<WaveManager>();
+        if (wm == null) wm = Undo.AddComponent<WaveManager>(root);
+        var so = new SerializedObject(wm);
+        so.FindProperty("startOnPlayerEnter").boolValue = true;
+        so.FindProperty("nextWaveDelay").floatValue = 1.6f;
+        SerializedProperty completionMessage = so.FindProperty("bossIncomingMessage");
+        if (completionMessage != null)
+            completionMessage.stringValue = "SIMULACIÓN COMPLETA // El acceso al sector 04 está disponible.";
+        SerializedProperty missingBossWarning = so.FindProperty("warnWhenBossMissing");
+        if (missingBossWarning != null) missingBossWarning.boolValue = false;
+
+        SerializedProperty waves = so.FindProperty("waves");
+        if (waves == null)
+        {
+            Debug.LogError("[03_5 Setup] WaveManager has no serialized 'waves' property.", wm);
+            return;
+        }
+
+        WavePlan[] wavePlans =
+        {
+            new WavePlan("Oleada 1 // Calibración", new[]
+            {
+                new EnemySpawn(new Vector3(7f, -1.5f, 0f), false, 55f),
+                new EnemySpawn(new Vector3(11f, -1.5f, 0f), false, 55f)
+            }),
+            new WavePlan("Oleada 2 // Presión", new[]
+            {
+                new EnemySpawn(new Vector3(25f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(30f, -1.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(35f, -1.5f, 0f), false, 65f)
+            }),
+            new WavePlan("Oleada 3 // Intercepción", new[]
+            {
+                new EnemySpawn(new Vector3(46f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(51f, -1.5f, 0f), false, 70f),
+                new EnemySpawn(new Vector3(56f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(61f, -1.5f, 0f), false, 70f)
+            }),
+            new WavePlan("Oleada 4 // Sobrecarga", new[]
+            {
+                new EnemySpawn(new Vector3(68f, -1.5f, 0f), false, 70f),
+                new EnemySpawn(new Vector3(72f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(76f, -1.5f, 0f), false, 75f),
+                new EnemySpawn(new Vector3(79f, -1.5f, 0f), true, 65f)
+            })
+        };
+
+        waves.arraySize = wavePlans.Length;
+        for (int waveIndex = 0; waveIndex < wavePlans.Length; waveIndex++)
+        {
+            SerializedProperty waveProperty = waves.GetArrayElementAtIndex(waveIndex);
+            waveProperty.FindPropertyRelative("label").stringValue = wavePlans[waveIndex].label;
+            SerializedProperty enemies = waveProperty.FindPropertyRelative("enemies");
+            enemies.arraySize = wavePlans[waveIndex].enemies.Length;
+
+            for (int enemyIndex = 0; enemyIndex < wavePlans[waveIndex].enemies.Length; enemyIndex++)
+            {
+                EnemySpawn spawn = wavePlans[waveIndex].enemies[enemyIndex];
+                string enemyName = $"Arena35_W{waveIndex + 1}_Enemy_{enemyIndex + 1}";
+                GameObject enemy = FindByName(scene, enemyName);
+                if (enemy == null)
+                {
+                    enemy = PrefabUtility.InstantiatePrefab(enemyPrefab, scene) as GameObject;
+                    if (enemy == null)
+                    {
+                        Debug.LogError("[03_5 Setup] Could not instantiate enemy: " + enemyName);
+                        continue;
+                    }
+                    Undo.RegisterCreatedObjectUndo(enemy, "Create 03_5 wave enemy");
+                }
+
+                enemy.name = enemyName;
+                enemy.transform.position = spawn.position;
+                ConfigureEnemy(enemy, spawn);
+                enemy.SetActive(false);
+                enemies.GetArrayElementAtIndex(enemyIndex).objectReferenceValue = enemy;
+            }
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(wm);
+    }
+
+    private struct EnemySpawn
+    {
+        public readonly Vector3 position;
+        public readonly bool ranged;
+        public readonly float health;
+
+        public EnemySpawn(Vector3 position, bool ranged, float health)
+        {
+            this.position = position;
+            this.ranged = ranged;
+            this.health = health;
+        }
+    }
+
+    private sealed class WavePlan
+    {
+        public readonly string label;
+        public readonly EnemySpawn[] enemies;
+
+        public WavePlan(string label, EnemySpawn[] enemies)
+        {
+            this.label = label;
+            this.enemies = enemies;
+        }
+    }
+
+    private static void ConfigureEnemy(GameObject enemy, EnemySpawn spawn)
+    {
+        EnemyHealth health = enemy.GetComponent<EnemyHealth>();
+        if (health != null)
+        {
+            SerializedObject healthData = new SerializedObject(health);
+            SerializedProperty maxHealth = healthData.FindProperty("maxHealth");
+            if (maxHealth != null) maxHealth.floatValue = spawn.health;
+            SerializedProperty contactDamage = healthData.FindProperty("contactDamage");
+            if (contactDamage != null) contactDamage.floatValue = spawn.ranged ? 6f : 7.5f;
+            SerializedProperty contactCooldown = healthData.FindProperty("contactCooldown");
+            if (contactCooldown != null) contactCooldown.floatValue = 1.25f;
+            SerializedProperty spawnDelay = healthData.FindProperty("spawnDelay");
+            if (spawnDelay != null) spawnDelay.floatValue = 0.55f;
+            healthData.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        EnemyAI ai = enemy.GetComponent<EnemyAI>();
+        if (ai != null)
+        {
+            SerializedObject aiData = new SerializedObject(ai);
+            SetBoolIfExists(aiData, "canAttack", spawn.ranged);
+            SetFloatIfExists(aiData, "detectionRadius", spawn.ranged ? 8f : 6.5f);
+            SetFloatIfExists(aiData, "patrolSpeed", spawn.ranged ? 1.25f : 1.7f);
+            SetFloatIfExists(aiData, "chaseSpeed", spawn.ranged ? 2.35f : 3.25f);
+            SetFloatIfExists(aiData, "attackRange", 7.5f);
+            SetFloatIfExists(aiData, "attackCooldown", spawn.ranged ? 2.1f : 1.5f);
+            SetFloatIfExists(aiData, "projectileDamage", 5f);
+            SetFloatIfExists(aiData, "projectileSpeed", 6f);
+            SetColorIfExists(aiData, "projectileColor", new Color(0.15f, 0.9f, 1f, 1f));
+            aiData.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        SpriteRenderer sprite = enemy.GetComponent<SpriteRenderer>();
+        if (sprite != null)
+            sprite.color = spawn.ranged ? new Color(0.45f, 0.9f, 1f, 1f) : new Color(1f, 0.68f, 0.38f, 1f);
+    }
+
+    private sealed class EnemySpriteSet
+    {
+        public readonly string family;
+        public readonly Sprite[] frames;
+
+        public EnemySpriteSet(string family, Sprite[] frames)
+        {
+            this.family = family;
+            this.frames = frames;
+        }
+    }
+
+    private static int ApplyWaveEnemySprites(Scene scene)
+    {
+        GameObject managerObject = FindByName(scene, "WaveManager_03_5");
+        WaveManager manager = managerObject != null ? managerObject.GetComponent<WaveManager>() : null;
+        if (manager == null)
+        {
+            Debug.LogError("[03_5 Setup] WaveManager_03_5 was not found in the arena.");
+            return 0;
+        }
+
+        EnemySpriteSet[] spriteSets = LoadEnemySpriteSets();
+        if (spriteSets.Length == 0)
+        {
+            Debug.LogError("[03_5 Setup] No enemy sprites found in Assets/Robot Shooting Game/Enemies.");
+            return 0;
+        }
+
+        SerializedObject managerData = new SerializedObject(manager);
+        SerializedProperty waves = managerData.FindProperty("waves");
+        if (waves == null) return 0;
+
+        int ordinal = 0;
+        int applied = 0;
+        for (int waveIndex = 0; waveIndex < waves.arraySize; waveIndex++)
+        {
+            SerializedProperty enemies = waves.GetArrayElementAtIndex(waveIndex).FindPropertyRelative("enemies");
+            if (enemies == null) continue;
+
+            for (int enemyIndex = 0; enemyIndex < enemies.arraySize; enemyIndex++)
+            {
+                GameObject enemy = enemies.GetArrayElementAtIndex(enemyIndex).objectReferenceValue as GameObject;
+                if (enemy == null || enemy.scene != scene || !enemy.name.StartsWith("Arena35_W")) continue;
+
+                EnemySpriteSet spriteSet = spriteSets[ordinal % spriteSets.Length];
+                if (ApplyEnemySpriteSet(enemy, spriteSet)) applied++;
+                ordinal++;
+            }
+        }
+
+        if (applied > 0)
+            Debug.Log($"[03_5 Setup] Assigned {applied} generated wave enemies to the five Robot Shooting Game enemy families.");
+        return applied;
+    }
+
+    private static EnemySpriteSet[] LoadEnemySpriteSets()
+    {
+        const string folder = "Assets/Robot Shooting Game/Enemies/";
+        string[][] families =
+        {
+            new[] { "EA1.PNG" },
+            new[] { "EA2.PNG", "EA2 1.png", "EA2 2.png", "EA2 3.png", "EA2 4.png" },
+            new[] { "EA3.PNG", "EA3 1.PNG", "EA3 2.PNG", "EA3 3.PNG", "EA3 4.PNG" },
+            new[] { "EA4.PNG", "EA4 1.png", "EA4 2.png" },
+            new[] { "EA6 1.png", "EA6 2.png", "EA6 3.png", "EA6 4.png" }
+        };
+
+        var sets = new System.Collections.Generic.List<EnemySpriteSet>();
+        foreach (string[] familyFiles in families)
+        {
+            var frames = new System.Collections.Generic.List<Sprite>();
+            foreach (string fileName in familyFiles)
+            {
+                Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(folder + fileName);
+                if (frame != null) frames.Add(frame);
+            }
+
+            if (frames.Count == 0) continue;
+            string family = System.IO.Path.GetFileNameWithoutExtension(familyFiles[0]).Split(' ')[0];
+            sets.Add(new EnemySpriteSet(family, frames.ToArray()));
+        }
+
+        return sets.ToArray();
+    }
+
+    private static bool ApplyEnemySpriteSet(GameObject enemy, EnemySpriteSet spriteSet)
+    {
+        if (enemy == null || spriteSet == null || spriteSet.frames == null || spriteSet.frames.Length == 0)
+            return false;
+
+        SpriteRenderer spriteRenderer = enemy.GetComponent<SpriteRenderer>();
+        if (spriteRenderer == null) spriteRenderer = enemy.GetComponentInChildren<SpriteRenderer>(true);
+        if (spriteRenderer == null)
+        {
+            Debug.LogWarning($"[03_5 Setup] {enemy.name} has no SpriteRenderer; skipped its folder sprite.", enemy);
+            return false;
+        }
+
+        const float visualScale = 3f;
+        Vector3 previousScale = enemy.transform.localScale;
+        float previousX = Mathf.Max(0.001f, Mathf.Abs(previousScale.x));
+        float previousY = Mathf.Max(0.001f, Mathf.Abs(previousScale.y));
+        Vector3 targetScale = new Vector3(
+            visualScale * Mathf.Sign(previousScale.x == 0f ? 1f : previousScale.x),
+            visualScale * Mathf.Sign(previousScale.y == 0f ? 1f : previousScale.y),
+            previousScale.z);
+        if (previousScale != targetScale)
+        {
+            Undo.RecordObject(enemy.transform, "Scale 03_5 wave enemy visuals");
+            enemy.transform.localScale = targetScale;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(enemy.transform);
+            EditorUtility.SetDirty(enemy.transform);
+        }
+
+        // Keep the prefab's world-space hitboxes unchanged despite enlarging its tiny sprites.
+        Vector2 colliderRatio = new Vector2(previousX / visualScale, previousY / visualScale);
+        foreach (BoxCollider2D box in enemy.GetComponentsInChildren<BoxCollider2D>(true))
+        {
+            if (box == null) continue;
+            Undo.RecordObject(box, "Preserve 03_5 wave enemy hitbox");
+            box.size = Vector2.Scale(box.size, colliderRatio);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(box);
+            EditorUtility.SetDirty(box);
+        }
+
+        Undo.RecordObject(spriteRenderer, "Assign 03_5 enemy folder sprite");
+        spriteRenderer.sprite = spriteSet.frames[0];
+        PrefabUtility.RecordPrefabInstancePropertyModifications(spriteRenderer);
+        EditorUtility.SetDirty(spriteRenderer);
+
+        SimpleSpriteAnimator animator = spriteRenderer.GetComponent<SimpleSpriteAnimator>();
+        if (animator == null && spriteSet.frames.Length > 1)
+            animator = Undo.AddComponent<SimpleSpriteAnimator>(spriteRenderer.gameObject);
+        if (animator != null)
+        {
+            SerializedObject animatorData = new SerializedObject(animator);
+            SerializedProperty frames = animatorData.FindProperty("frames");
+            if (frames != null)
+            {
+                frames.arraySize = spriteSet.frames.Length;
+                for (int frameIndex = 0; frameIndex < spriteSet.frames.Length; frameIndex++)
+                    frames.GetArrayElementAtIndex(frameIndex).objectReferenceValue = spriteSet.frames[frameIndex];
+                SetFloatIfExists(animatorData, "framesPerSecond", 8f);
+                SetBoolIfExists(animatorData, "loop", true);
+                SetBoolIfExists(animatorData, "playOnAwake", true);
+                animatorData.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(animator);
+            }
+        }
+
+        return true;
+    }
+
+    private static void RemoveLegacyWaveEnemies(Scene scene)
+    {
+        GameObject[] objects = scene.GetRootGameObjects();
+        int removed = 0;
+        foreach (GameObject candidate in objects)
+        {
+            if (candidate == null || candidate.scene != scene || !IsLegacyWaveEnemyName(candidate.name)) continue;
+            Undo.DestroyObjectImmediate(candidate);
+            removed++;
+        }
+
+        if (removed > 0)
+            Debug.Log($"[03_5 Setup] Removed {removed} legacy generated wave enemies.");
+    }
+
+    private static bool IsLegacyWaveEnemyName(string objectName)
+    {
+        return objectName.StartsWith("Oleada1_Enemy_") ||
+               objectName.StartsWith("Oleada2_Enemy_") ||
+               objectName.StartsWith("Oleada3_Enemy_");
+    }
+
+    private static void SetFloatIfExists(SerializedObject serializedObject, string propertyName, float value)
+    {
+        SerializedProperty property = serializedObject.FindProperty(propertyName);
+        if (property != null) property.floatValue = value;
+    }
+
+    private static void SetBoolIfExists(SerializedObject serializedObject, string propertyName, bool value)
+    {
+        SerializedProperty property = serializedObject.FindProperty(propertyName);
+        if (property != null) property.boolValue = value;
+    }
+
+    private static void SetColorIfExists(SerializedObject serializedObject, string propertyName, Color value)
+    {
+        SerializedProperty property = serializedObject.FindProperty(propertyName);
+        if (property != null) property.colorValue = value;
     }
 
     private static GameObject FindByName(Scene scene, string name)

@@ -25,6 +25,7 @@ public class WaveManager : MonoBehaviour
     [Tooltip("GameObject del jefe; permanece inactivo hasta completar la última oleada.")]
     [SerializeField] private GameObject boss;
     [SerializeField] private string bossIncomingMessage = "LA VOZ: Amenaza primaria entrando en la arena.";
+    [SerializeField] private bool warnWhenBossMissing = true;
 
     [Header("Flujo")]
     [SerializeField] private bool startOnPlayerEnter = true;
@@ -166,7 +167,7 @@ public class WaveManager : MonoBehaviour
 
         if (boss != null)
             boss.SetActive(true); // BossGolemController.OnEnable inicia la pelea.
-        else
+        else if (warnWhenBossMissing)
             Debug.LogWarning("[WaveManager] Oleadas completadas pero no hay jefe asignado.", this);
     }
 

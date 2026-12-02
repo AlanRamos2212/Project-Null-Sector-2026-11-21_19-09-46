@@ -16,6 +16,34 @@ public static class GameplayScene04Setup
 {
     private const string ScenePath = "Assets/Scenes/04_BossArena.unity";
 
+    [MenuItem("Tools/Setup Gameplay Scene 04/Apply Enemy Folder Sprites")]
+    public static void ApplyEnemyFolderSprites()
+    {
+        if (!System.IO.File.Exists(ScenePath))
+        {
+            Debug.LogError("[Setup04] Scene not found: " + ScenePath);
+            return;
+        }
+
+        Scene scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+        WaveManager manager = FindSceneComponent<WaveManager>(scene);
+        if (manager == null || manager.gameObject.scene != scene)
+        {
+            Debug.LogError("[Setup04] WaveManager was not found in 04_BossArena.");
+            return;
+        }
+
+        int configured = ApplyBossArenaEnemyAppearances(manager);
+        if (configured <= 0) return;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"[Setup04] Applied animated enemy sprites to {configured} wave enemies in 04_BossArena.");
+    }
+
     [MenuItem("Tools/Setup Gameplay Scene 04")]
     public static void Setup()
     {
@@ -1066,6 +1094,8 @@ public static class GameplayScene04Setup
             ConfigureBossWaves(waveManager, bossController.gameObject, scene);
         else
             waveSo.ApplyModifiedPropertiesWithoutUndo();
+
+        ApplyBossArenaEnemyAppearances(waveManager);
         EditorUtility.SetDirty(trigger);
     }
 
@@ -1145,6 +1175,170 @@ public static class GameplayScene04Setup
         enemy.transform.position = position;
         enemy.SetActive(false);
         return enemy;
+    }
+
+    private sealed class BossArenaEnemyVisualSet
+    {
+        public readonly string family;
+        public readonly Sprite[] frames;
+
+        public BossArenaEnemyVisualSet(string family, Sprite[] frames)
+        {
+            this.family = family;
+            this.frames = frames;
+        }
+    }
+
+    private static int ApplyBossArenaEnemyAppearances(WaveManager manager)
+    {
+        if (manager == null) return 0;
+
+        BossArenaEnemyVisualSet[] visualSets = LoadBossArenaEnemyVisualSets();
+        if (visualSets.Length == 0)
+        {
+            Debug.LogError("[Setup04] No animated enemy sprites found in Assets/Robot Shooting Game/Enemies.");
+            return 0;
+        }
+
+        SerializedObject managerData = new SerializedObject(manager);
+        SerializedProperty waves = managerData.FindProperty("waves");
+        if (waves == null) return 0;
+
+        int enemyOrdinal = 0;
+        int configured = 0;
+        for (int waveIndex = 0; waveIndex < waves.arraySize; waveIndex++)
+        {
+            SerializedProperty enemies = waves.GetArrayElementAtIndex(waveIndex)
+                .FindPropertyRelative("enemies");
+            if (enemies == null) continue;
+
+            for (int enemyIndex = 0; enemyIndex < enemies.arraySize; enemyIndex++)
+            {
+                GameObject enemy = enemies.GetArrayElementAtIndex(enemyIndex).objectReferenceValue as GameObject;
+                if (enemy == null) continue;
+
+                BossArenaEnemyVisualSet visualSet = visualSets[enemyOrdinal % visualSets.Length];
+                if (ApplyBossArenaEnemyVisual(enemy, visualSet))
+                {
+                    string expectedName = $"BossWave_{waveIndex + 1:00}_{enemyIndex + 1:00}_{visualSet.family}";
+                    if (enemy.name != expectedName)
+                    {
+                        Undo.RecordObject(enemy, "Label boss wave enemy type");
+                        enemy.name = expectedName;
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(enemy);
+                        EditorUtility.SetDirty(enemy);
+                    }
+                    configured++;
+                }
+                enemyOrdinal++;
+            }
+        }
+
+        if (configured > 0)
+            Debug.Log($"[Setup04] Assigned animated enemy sprites from Robot Shooting Game/Enemies to {configured} boss wave enemies.");
+        return configured;
+    }
+
+    private static BossArenaEnemyVisualSet[] LoadBossArenaEnemyVisualSets()
+    {
+        const string folder = "Assets/Robot Shooting Game/Enemies/";
+        string[][] families =
+        {
+            new[] { "EA1.PNG" },
+            new[] { "EA2.PNG", "EA2 1.png", "EA2 2.png", "EA2 3.png", "EA2 4.png" },
+            new[] { "EA3.PNG", "EA3 1.PNG", "EA3 2.PNG", "EA3 3.PNG", "EA3 4.PNG" },
+            new[] { "EA4.PNG", "EA4 1.png", "EA4 2.png" },
+            new[] { "EA6 1.png", "EA6 2.png", "EA6 3.png", "EA6 4.png" }
+        };
+
+        var visualSets = new System.Collections.Generic.List<BossArenaEnemyVisualSet>();
+        foreach (string[] familyFiles in families)
+        {
+            var frames = new System.Collections.Generic.List<Sprite>();
+            foreach (string fileName in familyFiles)
+            {
+                Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>(folder + fileName);
+                if (frame != null) frames.Add(frame);
+            }
+
+            if (frames.Count > 0)
+            {
+                string familyName = System.IO.Path.GetFileNameWithoutExtension(familyFiles[0]).Split(' ')[0];
+                visualSets.Add(new BossArenaEnemyVisualSet(familyName, frames.ToArray()));
+            }
+        }
+
+        return visualSets.ToArray();
+    }
+
+    private static bool ApplyBossArenaEnemyVisual(GameObject enemy, BossArenaEnemyVisualSet visualSet)
+    {
+        if (enemy == null || visualSet == null || visualSet.frames == null || visualSet.frames.Length == 0)
+            return false;
+
+        SpriteRenderer spriteRenderer = enemy.GetComponent<SpriteRenderer>();
+        if (spriteRenderer == null) spriteRenderer = enemy.GetComponentInChildren<SpriteRenderer>(true);
+        if (spriteRenderer == null)
+        {
+            Debug.LogWarning($"[Setup04] {enemy.name} has no SpriteRenderer; enemy sprite was not changed.", enemy);
+            return false;
+        }
+
+        const float visualScale = 3f;
+        Vector3 previousScale = enemy.transform.localScale;
+        float previousX = Mathf.Max(0.001f, Mathf.Abs(previousScale.x));
+        float previousY = Mathf.Max(0.001f, Mathf.Abs(previousScale.y));
+        Vector3 targetScale = new Vector3(visualScale * Mathf.Sign(previousScale.x == 0f ? 1f : previousScale.x),
+            visualScale * Mathf.Sign(previousScale.y == 0f ? 1f : previousScale.y), previousScale.z);
+        if (previousScale != targetScale)
+        {
+            Undo.RecordObject(enemy.transform, "Scale boss wave enemy visuals");
+            enemy.transform.localScale = targetScale;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(enemy.transform);
+            EditorUtility.SetDirty(enemy.transform);
+        }
+
+        // Keep the original world hitbox size while enlarging these small source sprites.
+        BoxCollider2D[] colliders = enemy.GetComponentsInChildren<BoxCollider2D>(true);
+        Vector2 colliderScale = new Vector2(previousX / visualScale, previousY / visualScale);
+        foreach (BoxCollider2D box in colliders)
+        {
+            if (box == null) continue;
+            Undo.RecordObject(box, "Preserve boss wave enemy hitbox");
+            box.size = Vector2.Scale(box.size, colliderScale);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(box);
+            EditorUtility.SetDirty(box);
+        }
+
+        Undo.RecordObject(spriteRenderer, "Assign boss arena enemy sprite");
+        spriteRenderer.sprite = visualSet.frames[0];
+        PrefabUtility.RecordPrefabInstancePropertyModifications(spriteRenderer);
+        EditorUtility.SetDirty(spriteRenderer);
+
+        SimpleSpriteAnimator animator = spriteRenderer.GetComponent<SimpleSpriteAnimator>();
+        if (animator == null && visualSet.frames.Length > 1)
+            animator = Undo.AddComponent<SimpleSpriteAnimator>(spriteRenderer.gameObject);
+        if (animator != null)
+        {
+            SerializedObject animatorData = new SerializedObject(animator);
+            SerializedProperty frames = animatorData.FindProperty("frames");
+            if (frames != null)
+            {
+                frames.arraySize = visualSet.frames.Length;
+                for (int frameIndex = 0; frameIndex < visualSet.frames.Length; frameIndex++)
+                    frames.GetArrayElementAtIndex(frameIndex).objectReferenceValue = visualSet.frames[frameIndex];
+                SerializedProperty fps = animatorData.FindProperty("framesPerSecond");
+                if (fps != null) fps.floatValue = 8f;
+                SerializedProperty loop = animatorData.FindProperty("loop");
+                if (loop != null) loop.boolValue = true;
+                SerializedProperty playOnAwake = animatorData.FindProperty("playOnAwake");
+                if (playOnAwake != null) playOnAwake.boolValue = true;
+                animatorData.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(animator);
+            }
+        }
+
+        return true;
     }
 
     private static void SetWave(SerializedProperty wave, string label, GameObject[] enemies)
