@@ -1378,9 +1378,27 @@ public static class GameplayScene04Setup
         var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
         if (enemyPrefab == null) { Debug.LogError("[Setup04] Enemy_Base.prefab not found."); return; }
 
-        Sprite s75 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA1.PNG");
-        Sprite s50 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA2.PNG");
-        Sprite s25 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA3.PNG");
+        string[] guids = AssetDatabase.FindAssets("t:Sprite", new[] { "Assets/Robot Shooting Game/Enemies" });
+        var sprites = new System.Collections.Generic.List<Sprite>();
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite != null) sprites.Add(sprite);
+        }
+        sprites.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        if (sprites.Count == 0) { Debug.LogError("[Setup04] No sprites found in Assets/Robot Shooting Game/Enemies"); return; }
+
+        // Distribute all sprites across 75/50/25 groups.
+        var g75 = new System.Collections.Generic.List<Sprite>();
+        var g50 = new System.Collections.Generic.List<Sprite>();
+        var g25 = new System.Collections.Generic.List<Sprite>();
+        for (int i = 0; i < sprites.Count; i++)
+        {
+            if (i % 3 == 0) g75.Add(sprites[i]);
+            else if (i % 3 == 1) g50.Add(sprites[i]);
+            else g25.Add(sprites[i]);
+        }
 
         var spawner = boss.GetComponent<BossHealthThresholdSpawner>();
         if (spawner == null) spawner = Undo.AddComponent<BossHealthThresholdSpawner>(boss.gameObject);
@@ -1388,21 +1406,21 @@ public static class GameplayScene04Setup
         so.FindProperty("bossHealth").objectReferenceValue = boss.GetComponent<HealthSystem>();
         SerializedProperty groups = so.FindProperty("groups");
         groups.arraySize = 3;
-        SetupGroup(scene, enemyPrefab, s75, groups.GetArrayElementAtIndex(0), 0.75f, "BossWave_75", new[] { new Vector3(-8f,-1.5f,0f), new Vector3(8f,-1.5f,0f) });
-        SetupGroup(scene, enemyPrefab, s50, groups.GetArrayElementAtIndex(1), 0.50f, "BossWave_50", new[] { new Vector3(-10f,-1.5f,0f), new Vector3(0f,-1.5f,0f), new Vector3(10f,-1.5f,0f) });
-        SetupGroup(scene, enemyPrefab, s25, groups.GetArrayElementAtIndex(2), 0.25f, "BossWave_25", new[] { new Vector3(-12f,-1.5f,0f), new Vector3(-6f,-1.5f,0f), new Vector3(6f,-1.5f,0f), new Vector3(12f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, g75.ToArray(), groups.GetArrayElementAtIndex(0), 0.75f, "BossWave_75", -12f, 12f);
+        SetupGroup(scene, enemyPrefab, g50.ToArray(), groups.GetArrayElementAtIndex(1), 0.50f, "BossWave_50", -12f, 12f);
+        SetupGroup(scene, enemyPrefab, g25.ToArray(), groups.GetArrayElementAtIndex(2), 0.25f, "BossWave_25", -12f, 12f);
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log("[Setup04] Boss threshold spawns added (75/50/25) using Robot Shooting Game enemies.");
+        Debug.Log($"[Setup04] Boss threshold spawns added (75/50/25) using {sprites.Count} Robot Shooting Game enemies, scale x3 y3.");
     }
 
-    private static void SetupGroup(Scene scene, GameObject enemyPrefab, Sprite sprite, SerializedProperty group, float pct, string prefix, Vector3[] positions)
+    private static void SetupGroup(Scene scene, GameObject enemyPrefab, Sprite[] sprites, SerializedProperty group, float pct, string prefix, float minX, float maxX)
     {
         group.FindPropertyRelative("healthPercent").floatValue = pct;
         SerializedProperty enemies = group.FindPropertyRelative("enemies");
-        enemies.arraySize = positions.Length;
-        for (int i = 0; i < positions.Length; i++)
+        enemies.arraySize = sprites.Length;
+        for (int i = 0; i < sprites.Length; i++)
         {
             string name = prefix + "_E" + (i + 1);
             GameObject existing = FindSceneObjectByName(scene, name);
@@ -1410,10 +1428,14 @@ public static class GameplayScene04Setup
             {
                 existing = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefab, scene);
                 existing.name = name;
-                existing.transform.position = positions[i];
                 existing.SetActive(false);
                 Undo.RegisterCreatedObjectUndo(existing, "Create boss threshold enemy");
             }
+            float tpos = sprites.Length <= 1 ? 0.5f : (float)i / (sprites.Length - 1);
+            float x = Mathf.Lerp(minX, maxX, tpos);
+            existing.transform.position = new Vector3(x, -1.5f, 0f);
+            existing.transform.localScale = new Vector3(3f, 3f, 1f);
+            Sprite sprite = sprites[i];
             if (sprite != null)
             {
                 var sr = existing.GetComponentInChildren<SpriteRenderer>(true);
