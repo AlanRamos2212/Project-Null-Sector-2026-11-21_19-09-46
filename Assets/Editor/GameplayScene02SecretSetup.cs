@@ -215,15 +215,42 @@ public static class GameplayScene02SecretSetup
         GameObject key = FindSceneObjectByName(scene, "KeySecret");
         if (key == null)
         {
-            Debug.LogWarning("[02 Secret Setup] KeySecret not found in scene. No KeySecret was created to avoid guessing manual placement.");
-            added.Add("KeySecret(missing-not-created)");
+            key = new GameObject("KeySecret");
+            Undo.RegisterCreatedObjectUndo(key, "Create KeySecret");
+            key.transform.position = new Vector3(10f, 2f, 0f);
+            added.Add("KeySecret");
+
+            var sr = Undo.AddComponent<SpriteRenderer>(key);
+            sr.sprite = LoadKeySecretSprite();
+            sr.color = new Color(1f, 0.85f, 0.2f, 1f);
+            sr.sortingOrder = 6;
+            added.Add("KeySecret.SpriteRenderer");
+
+            var box = Undo.AddComponent<BoxCollider2D>(key);
+            box.isTrigger = true;
+            box.size = new Vector2(0.8f, 0.8f);
+            added.Add("KeySecret.BoxCollider2D(trigger)");
+
+            var pickup = Undo.AddComponent<SecretKeyPickup>(key);
+            var pickupSo = new SerializedObject(pickup);
+            var destroyProp = pickupSo.FindProperty("destroyOnCollect");
+            if (destroyProp != null) destroyProp.boolValue = true;
+            pickupSo.ApplyModifiedPropertiesWithoutUndo();
+            added.Add("KeySecret.SecretKeyPickup");
+
+            var floatBob = Undo.AddComponent<FloatBob>(key);
+            if (floatBob != null)
+            {
+                added.Add("KeySecret.FloatBob");
+            }
+
             return;
         }
 
         kept.Add("KeySecret");
 
-        var pickup = key.GetComponent<SecretKeyPickup>();
-        if (pickup == null)
+        var existingPickup = key.GetComponent<SecretKeyPickup>();
+        if (existingPickup == null)
         {
             Undo.AddComponent<SecretKeyPickup>(key);
             added.Add("KeySecret.SecretKeyPickup");
@@ -272,6 +299,29 @@ public static class GameplayScene02SecretSetup
     {
         var child = parent.Find(name);
         return child != null ? child.gameObject : null;
+    }
+
+    private static Sprite LoadKeySecretSprite()
+    {
+        string[] candidates =
+        {
+            "Assets/2D_sci-fi_weapon/Sprites/green/med_green.png",
+            "Assets/SpaceRunner/Effects/Other sprites/Diamond.png"
+        };
+
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(candidates[i]);
+            if (sprite != null) return sprite;
+
+            var sprites = AssetDatabase.LoadAllAssetRepresentationsAtPath(candidates[i]);
+            for (int j = 0; j < sprites.Length; j++)
+            {
+                if (sprites[j] is Sprite s) return s;
+            }
+        }
+
+        return GetWhiteSprite();
     }
 
     private static Sprite _whiteSprite;

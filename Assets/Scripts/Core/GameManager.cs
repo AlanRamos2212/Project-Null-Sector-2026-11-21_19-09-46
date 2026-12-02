@@ -46,7 +46,7 @@ public class GameManager : MonoBehaviour
     public Sprite CurrentWeaponSprite { get; private set; }
     public const int KeyFragmentCount = 5;
     private readonly HashSet<int> collectedKeys = new HashSet<int>();
-    private readonly HashSet<string> collectedPickupIds = new HashSet<string>();
+    private readonly HashSet<string> collectedPickups = new HashSet<string>();
     public int CollectedKeyCount => collectedKeys.Count;
     public bool HasAllKeys => collectedKeys.Count == KeyFragmentCount;
     public bool HasSecretKey { get; private set; }
@@ -164,6 +164,22 @@ public class GameManager : MonoBehaviour
             // Fresh loads/retries start clean; room portals keep the current run.
             reboots = maxReboots;
             score = 0;
+            CurrentHealthPercentage = 1f;
+            hasCheckpoint = false;
+            lastCheckpointPosition = Vector2.zero;
+            respawnAtInitialPositionOnNextDeath = false;
+            collectedKeys.Clear();
+            collectedPickups.Clear();
+            HasSecretKey = false;
+            HasBossKey = false;
+            OnBossKeyChanged?.Invoke(false);
+            OnKeysChanged?.Invoke(collectedKeys.Count);
+            CurrentWeaponName = string.Empty;
+            CurrentWeaponIsBurst = false;
+            CurrentWeaponBurstCount = 3;
+            CurrentWeaponBurstInterval = 0.08f;
+            CurrentWeaponSprite = null;
+            BossDefeated = false;
         }
 
         // Re-vincular referencias de escena (el player/UI viven por escena).
@@ -201,7 +217,6 @@ public class GameManager : MonoBehaviour
             }
         }
 
-<<<<<<< HEAD
         uiManager = FindAnyObjectByType<UIManager>();
         if (CurrentState != GameState.Playing && CurrentState != GameState.CriticalHardware)
             TransitionToState(GameState.Playing);
@@ -489,10 +504,15 @@ public class GameManager : MonoBehaviour
         return pickup.scene.path + "|" + objectPath;
     }
 
-    public bool HasCollectedPickup(string pickupId)
+    public bool IsPickupCollected(string id) => !string.IsNullOrEmpty(id) && collectedPickups.Contains(id);
+
+    public void MarkPickupCollected(string id)
     {
-        return !string.IsNullOrWhiteSpace(pickupId) && collectedPickupIds.Contains(pickupId);
+        if (!string.IsNullOrEmpty(id)) collectedPickups.Add(id);
     }
+
+    // Backward-compatible wrappers.
+    public bool HasCollectedPickup(string pickupId) => IsPickupCollected(pickupId);
 
     public bool TryCollectPickup(string pickupId)
     {
@@ -501,7 +521,7 @@ public class GameManager : MonoBehaviour
             Debug.LogError("[GameManager] A pickup is missing a persistent identifier.");
             return false;
         }
-        return collectedPickupIds.Add(pickupId);
+        return collectedPickups.Add(pickupId);
     }
 
     public void RegisterBossDefeated()
@@ -574,7 +594,7 @@ public class GameManager : MonoBehaviour
         HasSecretKey = data.hasSecretKey;
         HasBossKey = data.hasBossKey;
         collectedKeys.Clear();
-        collectedPickupIds.Clear();
+        collectedPickups.Clear();
         if (data.keyFragments != null)
         {
             foreach (int keyId in data.keyFragments)
@@ -588,7 +608,7 @@ public class GameManager : MonoBehaviour
             foreach (string pickupId in data.collectedPickups)
             {
                 if (!string.IsNullOrWhiteSpace(pickupId))
-                    collectedPickupIds.Add(pickupId);
+                    collectedPickups.Add(pickupId);
             }
         }
         CurrentWeaponName = data.weaponName ?? string.Empty;
@@ -623,7 +643,7 @@ public class GameManager : MonoBehaviour
         HasSecretKey = false;
         HasBossKey = false;
         OnBossKeyChanged?.Invoke(false);
-        collectedPickupIds.Clear();
+        collectedPickups.Clear();
         CurrentWeaponName = string.Empty;
         CurrentWeaponIsBurst = false;
         CurrentWeaponBurstCount = 3;
@@ -824,7 +844,7 @@ public class GameManager : MonoBehaviour
             activeScene.name,
             HasSecretKey,
             HasBossKey,
-            new List<string>(collectedPickupIds),
+            new List<string>(collectedPickups),
             CurrentWeaponName,
             BossDefeated,
             CurrentWeaponIsBurst,

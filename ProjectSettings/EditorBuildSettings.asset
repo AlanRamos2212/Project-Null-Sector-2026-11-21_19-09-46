@@ -28,6 +28,6 @@ EditorBuildSettings:
     guid: 72eb55f87269c9946a428065a2ea80e0
   - enabled: 1
     path: Assets/Scenes/03_2_Secret_SubNivel2.unity
-    guid: 00000000000000000000000000000000
+    guid: 8bc7e8b470a18dc45967ce8a04e43d40
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

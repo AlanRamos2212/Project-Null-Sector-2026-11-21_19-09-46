@@ -15,7 +15,8 @@ public class BossKeyPickup : MonoBehaviour
 
     private void Start()
     {
-        if (GameManager.Instance != null && GameManager.Instance.HasBossKey)
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null && gm.HasBossKey)
         {
             SetCollected(true);
         }
@@ -25,7 +26,7 @@ public class BossKeyPickup : MonoBehaviour
     {
         if (collected || !other.CompareTag("Player")) return;
 
-        var gm = GameManager.Instance;
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm == null) return;
 
         if (gm.HasBossKey)

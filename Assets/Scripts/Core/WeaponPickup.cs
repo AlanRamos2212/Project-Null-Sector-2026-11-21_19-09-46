@@ -12,10 +12,19 @@ public class WeaponPickup : MonoBehaviour
     [SerializeField, Min(1)] private int burstCount = 3;
     [SerializeField, Min(0.01f)] private float burstInterval = 0.08f;
     [SerializeField] private Sprite weaponSprite;
-    [SerializeField] private string persistentId = "";
+    [SerializeField] private string pickupId = "";
+    [SerializeField] private string persistentId = ""; // Legacy override; pickupId takes precedence.
 
     private bool collected;
-    private string collectionId;
+    private string PickupId
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(pickupId)) return pickupId;
+            if (!string.IsNullOrEmpty(persistentId)) return persistentId;
+            return $"{gameObject.scene.name}/{gameObject.name}";
+        }
+    }
 
     private void Reset()
     {
@@ -23,20 +32,15 @@ public class WeaponPickup : MonoBehaviour
         if (col != null) col.isTrigger = true;
     }
 
-    private void Awake()
-    {
-        collectionId = string.IsNullOrWhiteSpace(persistentId)
-            ? GameManager.BuildPickupId(gameObject)
-            : persistentId;
-    }
-
     private void Start()
     {
-        GameManager manager = GameManager.Instance;
-        if (manager != null && manager.HasCollectedPickup(collectionId))
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null && gm.IsPickupCollected(PickupId))
         {
             collected = true;
-            gameObject.SetActive(false);
+            if (destroyOnCollect) Destroy(gameObject);
+            else gameObject.SetActive(false);
+            return;
         }
     }
 
@@ -52,10 +56,11 @@ public class WeaponPickup : MonoBehaviour
             Debug.LogError("[WeaponPickup] GameManager is required to persist collected weapons.", this);
             return;
         }
-        if (!gm.TryCollectPickup(collectionId)) return;
+        if (gm.IsPickupCollected(PickupId)) { collected = true; if (destroyOnCollect) Destroy(gameObject); else gameObject.SetActive(false); return; }
 
         collected = true;
         pc.EquipWeapon(weaponName, burstWeapon, burstCount, burstInterval, weaponSprite);
+        gm.MarkPickupCollected(PickupId);
         AudioManager.Instance?.PlayPickup();
         var ui = FindAnyObjectByType<UIManager>();
         if (ui != null)

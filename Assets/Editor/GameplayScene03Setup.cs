@@ -340,7 +340,7 @@ public static class GameplayScene03Setup
         GameObject goal = FindGoalZoneToScene(scene, forwardSceneName);
         if (goal != null)
         {
-            spawnPos = goal.transform.position + new Vector3(-2f, 0f, 0f);
+            spawnPos = goal.transform.position + new Vector3(-5f, 0.5f, 0f);
         }
         else
         {
