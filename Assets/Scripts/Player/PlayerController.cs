@@ -665,6 +665,17 @@ public class PlayerController : MonoBehaviour
         if (rb != null)
             rb.linearVelocity = Vector2.zero;
         CanMove = true;
+
+        if (animator == null) animator = GetComponent<Animator>();
+        if (animator != null)
+        {
+            animator.ResetTrigger("Die");
+            animator.ResetTrigger("PerformMelee");
+            animator.ResetTrigger("Shoot");
+            animator.Rebind();
+            animator.Update(0f);
+            animator.Play("Idle", 0, 0f);
+        }
     }
 
     /// <summary>
