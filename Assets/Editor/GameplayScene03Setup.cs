@@ -304,7 +304,7 @@ public static class GameplayScene03Setup
 
     private static GameObject FindGoalZoneToScene(Scene scene, string targetSceneName)
     {
-        var goals = Object.FindObjectsByType<GoalZone>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var goals = Object.FindObjectsByType<GoalZone>(FindObjectsInactive.Include);
         foreach (var goal in goals)
         {
             if (goal == null || goal.gameObject.scene != scene) continue;
@@ -397,7 +397,7 @@ public static class GameplayScene03Setup
             return false;
         }
 
-        var gates = Object.FindObjectsByType<BossGate>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var gates = Object.FindObjectsByType<BossGate>(FindObjectsInactive.Include);
         foreach (var gate in gates)
         {
             if (gate != null && gate.gameObject.scene == scene)

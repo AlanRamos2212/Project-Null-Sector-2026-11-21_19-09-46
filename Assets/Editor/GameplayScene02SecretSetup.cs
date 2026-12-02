@@ -282,7 +282,7 @@ public static class GameplayScene02SecretSetup
 
     private static GameObject FindSceneObjectByName(Scene scene, string name)
     {
-        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
         for (int i = 0; i < objects.Length; i++)
         {
             var go = objects[i];

@@ -668,7 +668,7 @@ public static class GameplayScene04Setup
 
     private static GameObject FindGoalZoneToScene(Scene scene, string targetSceneName)
     {
-        var goals = Object.FindObjectsByType<GoalZone>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        var goals = Object.FindObjectsByType<GoalZone>(FindObjectsInactive.Include);
         foreach (var goal in goals)
         {
             if (goal == null || goal.gameObject.scene != scene) continue;
@@ -1373,7 +1373,7 @@ public static class GameplayScene04Setup
     {
         Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         if (!scene.IsValid()) return;
-        var boss = Object.FindFirstObjectByType<BossGolemController>(FindObjectsInactive.Include);
+        var boss = Object.FindAnyObjectByType<BossGolemController>(FindObjectsInactive.Include);
         if (boss == null) { Debug.LogError("[Setup04] BossGolemController not found."); return; }
         var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
         if (enemyPrefab == null) { Debug.LogError("[Setup04] Enemy_Base.prefab not found."); return; }
