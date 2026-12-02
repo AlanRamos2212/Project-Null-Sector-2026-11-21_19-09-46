@@ -24,12 +24,24 @@ public class EnemyHealth : HealthSystem
     [Tooltip("Tipo de cuerpo antes de activarse.")]
     [SerializeField] private RigidbodyType2D initialBodyType = RigidbodyType2D.Kinematic;
 
+    [Header("Persistencia")]
+    [SerializeField] private string enemyId = "";
+
     private float lastContactTime;
     private bool isPlayerInContact = false;
     private bool isActive = true;
     private bool playerCollisionIgnored = false;
+    private bool deadPersistent;
     private HealthSystem playerHealthSystem;
     public bool IsActive => isActive;
+    private string EnemyId
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(enemyId)) return enemyId;
+            return $"{gameObject.scene.name}/{gameObject.name}";
+        }
+    }
 
     protected override void Awake()
     {
@@ -55,7 +67,24 @@ public class EnemyHealth : HealthSystem
 
     private void Start()
     {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null && gm.IsEnemyDead(EnemyId))
+        {
+            deadPersistent = true;
+            CancelInvoke(nameof(ActivateEnemy));
+            SetHealth(0f);
+            gameObject.SetActive(false);
+            return;
+        }
         IgnorePlayerCollision();
+    }
+
+    private void OnEnable()
+    {
+        if (deadPersistent)
+        {
+            gameObject.SetActive(false);
+        }
     }
 
     private void IgnorePlayerCollision()
@@ -151,6 +180,10 @@ public class EnemyHealth : HealthSystem
 
     protected override void Die()
     {
+        if (deadPersistent) return;
+        deadPersistent = true;
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null) gm.MarkEnemyDead(EnemyId);
         base.Die();
         Debug.Log("[EnemyHealth] Enemigo derrotado.");
         AudioManager.Instance?.PlayEnemyDeath();
@@ -159,6 +192,8 @@ public class EnemyHealth : HealthSystem
 
     public void ResetForRoom()
     {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (deadPersistent || (gm != null && gm.IsEnemyDead(EnemyId))) { gameObject.SetActive(false); return; }
         CancelInvoke(nameof(ActivateEnemy));
         if (rb == null)
             rb = GetComponent<Rigidbody2D>();

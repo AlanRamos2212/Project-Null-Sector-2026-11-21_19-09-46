@@ -47,6 +47,7 @@ public class GameManager : MonoBehaviour
     public const int KeyFragmentCount = 5;
     private readonly HashSet<int> collectedKeys = new HashSet<int>();
     private readonly HashSet<string> collectedPickups = new HashSet<string>();
+    private readonly HashSet<string> deadEnemies = new HashSet<string>();
     public int CollectedKeyCount => collectedKeys.Count;
     public bool HasAllKeys => collectedKeys.Count == KeyFragmentCount;
     public bool HasSecretKey { get; private set; }
@@ -170,6 +171,7 @@ public class GameManager : MonoBehaviour
             respawnAtInitialPositionOnNextDeath = false;
             collectedKeys.Clear();
             collectedPickups.Clear();
+            deadEnemies.Clear();
             HasSecretKey = false;
             HasBossKey = false;
             OnBossKeyChanged?.Invoke(false);
@@ -517,6 +519,8 @@ public class GameManager : MonoBehaviour
     }
 
     public bool IsPickupCollected(string id) => !string.IsNullOrEmpty(id) && collectedPickups.Contains(id);
+    public bool IsEnemyDead(string id) => !string.IsNullOrEmpty(id) && deadEnemies.Contains(id);
+    public void MarkEnemyDead(string id) { if (!string.IsNullOrEmpty(id)) deadEnemies.Add(id); }
 
     public void MarkPickupCollected(string id)
     {
@@ -607,6 +611,7 @@ public class GameManager : MonoBehaviour
         HasBossKey = data.hasBossKey;
         collectedKeys.Clear();
         collectedPickups.Clear();
+        deadEnemies.Clear();
         if (data.keyFragments != null)
         {
             foreach (int keyId in data.keyFragments)
@@ -656,6 +661,7 @@ public class GameManager : MonoBehaviour
         HasBossKey = false;
         OnBossKeyChanged?.Invoke(false);
         collectedPickups.Clear();
+        deadEnemies.Clear();
         CurrentWeaponName = string.Empty;
         CurrentWeaponIsBurst = false;
         CurrentWeaponBurstCount = 3;
