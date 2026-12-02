@@ -17,6 +17,7 @@ public static class AudioSceneSetup
         "Assets/Scenes/02_SubnivelesCorp.unity",
         "Assets/Scenes/03_SubnivelesCorp.unity",
         "Assets/Scenes/03_2_Secret_SubNivel2.unity",
+        "Assets/Scenes/03_5_HabilidadArena.unity",
         "Assets/Scenes/04_BossArena.unity",
         "Assets/Scenes/05_NuevaZona.unity"
     };

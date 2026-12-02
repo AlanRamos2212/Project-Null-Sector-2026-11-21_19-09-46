@@ -143,6 +143,18 @@ PrefabInstance:
       propertyPath: m_LocalPosition.x
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 3754426762291664201, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 7ee82070ebdc2954bb12462bced17dd7, type: 3}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.x
       value: 27
@@ -1791,6 +1803,9 @@ MonoBehaviour:
     m_Bits: 4294967295
   hasWeapon: 1
   equippedWeaponName: Pulse Blaster
+  weaponIsBurst: 0
+  burstCount: 3
+  burstInterval: 0.08
   firePoint: {fileID: 0}
   shootCooldown: 0.35
   bulletDamage: 20
@@ -2511,12 +2526,18 @@ MonoBehaviour:
   voiceCanvasGroup: {fileID: 613978871}
   voiceMaxLines: 3
   voiceFadeDuration: 0.35
+  voiceCharacterInterval: 0.014
+  voiceTypingSoundEveryCharacters: 4
   bossHealthPanel: {fileID: 0}
   bossHealthFill: {fileID: 0}
   bossHealthText: {fileID: 0}
   bossHealthBarSpeed: 1.8
   screenDimGroup: {fileID: 0}
   screenDimImage: {fileID: 0}
+  damageVignetteGroup: {fileID: 0}
+  damageFlashAlpha: 0.35
+  damageFlashDuration: 0.25
+  reticle: {fileID: 0}
 --- !u!224 &470012446
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3093,13 +3114,25 @@ PrefabInstance:
       propertyPath: m_LocalPosition.x
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 3754426762291664201, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 8f28847b92c668148ac46972959bf25e, type: 3}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 57
+      value: 52.15
       objectReference: {fileID: 0}
     - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1.9
+      value: -1.56
       objectReference: {fileID: 0}
     - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4101,6 +4134,7 @@ Transform:
   - {fileID: 631377919}
   - {fileID: 1820795}
   - {fileID: 636428358}
+  - {fileID: 1993264272}
   - {fileID: 1853282261}
   - {fileID: 1467928862}
   - {fileID: 1596739424}
@@ -4245,8 +4279,12 @@ MonoBehaviour:
   delay: 1.5
   message: SECTOR ASEGURADO // Protocolo de victoria completado.
   triggerVictory: 1
+  requiresSecretKey: 0
+  requiresBossKey: 0
+  lockedMessage: Acceso bloqueado. Necesitas la llave.
   useArrivalPosition: 0
   arrivalPosition: {x: 0, y: 0}
+  targetSpawnPointName: 
 --- !u!61 &1386046878
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -5516,6 +5554,100 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1993264271
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1348126898}
+    m_Modifications:
+    - target: {fileID: 2975064279699441055, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: maxHealth
+      value: 85
+      objectReference: {fileID: 0}
+    - target: {fileID: 2975064279699441055, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: contactDamage
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 3408414166015951931, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3537784112401996387, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 3754426762291664201, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 6f3fe9cb6229cf34891287b41b43fee1, type: 3}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 39.96
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 5.27
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5598696412666225391, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_Name
+      value: Enemy_Base_05_B (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7591546495274070793, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: chaseSpeed
+      value: 2.6
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+--- !u!4 &1993264272 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4431105947820365152, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+  m_PrefabInstance: {fileID: 1993264271}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2024343072
 GameObject:
   m_ObjectHideFlags: 0
