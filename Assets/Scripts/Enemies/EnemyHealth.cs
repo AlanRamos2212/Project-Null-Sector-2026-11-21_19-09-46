@@ -74,7 +74,7 @@ public class EnemyHealth : HealthSystem
 
         if (player == null)
         {
-            var pc = FindFirstObjectByType<PlayerController>();
+            var pc = FindAnyObjectByType<PlayerController>();
             player = pc != null ? pc.gameObject : null;
         }
 
