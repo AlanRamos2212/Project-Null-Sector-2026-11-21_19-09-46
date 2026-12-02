@@ -68,6 +68,7 @@ public sealed class BossGolemController : MonoBehaviour
     [SerializeField] private float fallYThreshold = -12f;
 
     [SerializeField, Min(0f)] private float victoryDelayAfterDeath = 1.35f;
+    [SerializeField] private string nextSceneOnDefeat = "05_NuevaZona";
     [SerializeField, Min(0f)] private float attackShakeDuration = 0.18f;
     [SerializeField, Min(0f)] private float attackShakeIntensity = 0.12f;
     [SerializeField, Min(0f)] private float phaseShakeDuration = 0.3f;
@@ -933,7 +934,13 @@ public sealed class BossGolemController : MonoBehaviour
 
         if (GameManager.Instance == null)
         {
-            Debug.LogError("[BossGolemController] GameManager is missing; cannot enter the Victory state.", this);
+            Debug.LogError("[BossGolemController] GameManager is missing; cannot continue to next zone.", this);
+            yield break;
+        }
+
+        if (!string.IsNullOrWhiteSpace(nextSceneOnDefeat))
+        {
+            GameManager.Instance.LoadScene(nextSceneOnDefeat);
             yield break;
         }
 

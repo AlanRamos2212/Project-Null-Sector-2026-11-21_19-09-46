@@ -5141,9 +5141,6 @@ Transform:
   - {fileID: 1724036903}
   - {fileID: 1706868816}
   - {fileID: 1532286195}
-  - {fileID: 1324039663}
-  - {fileID: 1190537822}
-  - {fileID: 607154511}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &940584067

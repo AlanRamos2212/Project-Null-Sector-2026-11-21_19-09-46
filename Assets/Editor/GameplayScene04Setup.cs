@@ -989,6 +989,8 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("playerTarget").objectReferenceValue = player;
         bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
+        var nextSceneProp = bcSo.FindProperty("nextSceneOnDefeat");
+        if (nextSceneProp != null) nextSceneProp.stringValue = "05_NuevaZona";
         var idleDurationProp = bcSo.FindProperty("idleDuration");
         if (idleDurationProp != null) idleDurationProp.floatValue = 1.4f;
         var telegraphDurationProp = bcSo.FindProperty("telegraphDuration");
