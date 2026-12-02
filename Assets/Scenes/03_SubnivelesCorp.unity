@@ -1516,7 +1516,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 176fc288c05cfde46b6938eb7b17c870, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GoalZone
-  sceneToLoad: 04_BossArena
+  sceneToLoad: 03_5_HabilidadArena
   delay: 1.5
   message: ACCESO // Arena del Golem.
   triggerVictory: 0

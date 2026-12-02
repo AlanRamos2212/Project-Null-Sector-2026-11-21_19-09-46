@@ -1368,6 +1368,52 @@ public static class GameplayScene04Setup
         var objects = Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include);
         foreach (var go in objects) { if (go == null || go.scene != scene || !IsGeneratedObjectName(go.name)) continue; Undo.DestroyObjectImmediate(go); }
     }
+    [MenuItem("Tools/Setup Gameplay Scene 04/Add Boss Threshold Spawns")]
+    public static void AddBossThresholdSpawns()
+    {
+        Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        if (!scene.IsValid()) return;
+        var boss = Object.FindFirstObjectByType<BossGolemController>(FindObjectsInactive.Include);
+        if (boss == null) { Debug.LogError("[Setup04] BossGolemController not found."); return; }
+        var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
+        if (enemyPrefab == null) { Debug.LogError("[Setup04] Enemy_Base.prefab not found."); return; }
+
+        var spawner = boss.GetComponent<BossHealthThresholdSpawner>();
+        if (spawner == null) spawner = Undo.AddComponent<BossHealthThresholdSpawner>(boss.gameObject);
+        var so = new SerializedObject(spawner);
+        so.FindProperty("bossHealth").objectReferenceValue = boss.GetComponent<HealthSystem>();
+        SerializedProperty groups = so.FindProperty("groups");
+        groups.arraySize = 3;
+        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(0), 0.75f, "BossWave_75", new[] { new Vector3(-8f,-1.5f,0f), new Vector3(8f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(1), 0.50f, "BossWave_50", new[] { new Vector3(-10f,-1.5f,0f), new Vector3(0f,-1.5f,0f), new Vector3(10f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(2), 0.25f, "BossWave_25", new[] { new Vector3(-12f,-1.5f,0f), new Vector3(-6f,-1.5f,0f), new Vector3(6f,-1.5f,0f), new Vector3(12f,-1.5f,0f) });
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log("[Setup04] Boss threshold spawns added (75/50/25).");
+    }
+
+    private static void SetupGroup(Scene scene, GameObject enemyPrefab, SerializedProperty group, float pct, string prefix, Vector3[] positions)
+    {
+        group.FindPropertyRelative("healthPercent").floatValue = pct;
+        SerializedProperty enemies = group.FindPropertyRelative("enemies");
+        enemies.arraySize = positions.Length;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            string name = prefix + "_E" + (i + 1);
+            GameObject existing = FindSceneObjectByName(scene, name);
+            if (existing == null)
+            {
+                existing = (GameObject)PrefabUtility.InstantiatePrefab(enemyPrefab, scene);
+                existing.name = name;
+                existing.transform.position = positions[i];
+                existing.SetActive(false);
+                Undo.RegisterCreatedObjectUndo(existing, "Create boss threshold enemy");
+            }
+            enemies.GetArrayElementAtIndex(i).objectReferenceValue = existing;
+        }
+    }
+
     private static bool IsGeneratedObjectName(string objectName)
     {
         return objectName == "Player" || objectName == "Ground" || objectName == "Main Camera" || objectName == "Grid" || objectName == "Tilemap" ||
