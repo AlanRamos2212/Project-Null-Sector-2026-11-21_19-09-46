@@ -48,6 +48,7 @@ public class GameManager : MonoBehaviour
     private readonly HashSet<int> collectedKeys = new HashSet<int>();
     private readonly HashSet<string> collectedPickups = new HashSet<string>();
     private readonly HashSet<string> deadEnemies = new HashSet<string>();
+    private readonly HashSet<string> completedWaveArenas = new HashSet<string>();
     public int CollectedKeyCount => collectedKeys.Count;
     public bool HasAllKeys => collectedKeys.Count == KeyFragmentCount;
     public bool HasSecretKey { get; private set; }
@@ -172,6 +173,7 @@ public class GameManager : MonoBehaviour
             collectedKeys.Clear();
             collectedPickups.Clear();
             deadEnemies.Clear();
+            completedWaveArenas.Clear();
             HasSecretKey = false;
             HasBossKey = false;
             OnBossKeyChanged?.Invoke(false);
@@ -521,6 +523,8 @@ public class GameManager : MonoBehaviour
     public bool IsPickupCollected(string id) => !string.IsNullOrEmpty(id) && collectedPickups.Contains(id);
     public bool IsEnemyDead(string id) => !string.IsNullOrEmpty(id) && deadEnemies.Contains(id);
     public void MarkEnemyDead(string id) { if (!string.IsNullOrEmpty(id)) deadEnemies.Add(id); }
+    public bool IsWaveArenaCompleted(string id) => !string.IsNullOrEmpty(id) && completedWaveArenas.Contains(id);
+    public void MarkWaveArenaCompleted(string id) { if (!string.IsNullOrEmpty(id)) completedWaveArenas.Add(id); }
 
     public void MarkPickupCollected(string id)
     {
@@ -612,6 +616,7 @@ public class GameManager : MonoBehaviour
         collectedKeys.Clear();
         collectedPickups.Clear();
         deadEnemies.Clear();
+        completedWaveArenas.Clear();
         if (data.keyFragments != null)
         {
             foreach (int keyId in data.keyFragments)
@@ -626,6 +631,14 @@ public class GameManager : MonoBehaviour
             {
                 if (!string.IsNullOrWhiteSpace(pickupId))
                     collectedPickups.Add(pickupId);
+            }
+        }
+        if (data.completedWaveArenas != null)
+        {
+            foreach (string arenaId in data.completedWaveArenas)
+            {
+                if (!string.IsNullOrWhiteSpace(arenaId))
+                    completedWaveArenas.Add(arenaId);
             }
         }
         CurrentWeaponName = data.weaponName ?? string.Empty;
@@ -662,6 +675,7 @@ public class GameManager : MonoBehaviour
         OnBossKeyChanged?.Invoke(false);
         collectedPickups.Clear();
         deadEnemies.Clear();
+        completedWaveArenas.Clear();
         CurrentWeaponName = string.Empty;
         CurrentWeaponIsBurst = false;
         CurrentWeaponBurstCount = 3;
@@ -825,7 +839,8 @@ public class GameManager : MonoBehaviour
         WaveManager[] waveManagers = FindObjectsByType<WaveManager>(FindObjectsInactive.Include);
         foreach (WaveManager waveManager in waveManagers)
         {
-            if (waveManager != null && waveManager.gameObject.scene == scene)
+            if (waveManager == null || waveManager.gameObject.scene != scene) continue;
+            if (waveManager.HasBoss || scene.name.Contains("04_BossArena"))
                 waveManager.MarkCompleted();
         }
     }
@@ -867,7 +882,8 @@ public class GameManager : MonoBehaviour
             BossDefeated,
             CurrentWeaponIsBurst,
             CurrentWeaponBurstCount,
-            CurrentWeaponBurstInterval);
+            CurrentWeaponBurstInterval,
+            new List<string>(completedWaveArenas));
         saveSystem.Save(data);
     }
 

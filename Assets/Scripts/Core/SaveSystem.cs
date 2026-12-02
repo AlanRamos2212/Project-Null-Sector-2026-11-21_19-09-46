@@ -27,6 +27,7 @@ public class SaveData
     public bool weaponIsBurst;
     public int weaponBurstCount = 3;
     public float weaponBurstInterval = 0.08f;
+    public List<string> completedWaveArenas = new List<string>();
 
     // Constructor por defecto
     public SaveData() { }
@@ -35,7 +36,8 @@ public class SaveData
     public SaveData(float healthPct, int reboots, int score, Vector2 position, int zoneIndex,
         List<int> keys = null, string sceneName = "", bool hasSecretKey = false, bool hasBossKey = false,
         List<string> pickups = null, string weaponName = "", bool bossDefeated = false,
-        bool weaponIsBurst = false, int weaponBurstCount = 3, float weaponBurstInterval = 0.08f)
+        bool weaponIsBurst = false, int weaponBurstCount = 3, float weaponBurstInterval = 0.08f,
+        List<string> completedWaveArenas = null)
     {
         this.healthPercentage = healthPct;
         this.reboots = reboots;
@@ -52,6 +54,7 @@ public class SaveData
         this.weaponIsBurst = weaponIsBurst;
         this.weaponBurstCount = Mathf.Max(1, weaponBurstCount);
         this.weaponBurstInterval = Mathf.Max(0.01f, weaponBurstInterval);
+        this.completedWaveArenas = completedWaveArenas != null ? new List<string>(completedWaveArenas) : new List<string>();
     }
 }
 
@@ -115,6 +118,7 @@ public class SaveSystem
                 if (data.keyFragments == null) data.keyFragments = new List<int>();
                 if (data.collectedPickups == null) data.collectedPickups = new List<string>();
                 if (data.weaponName == null) data.weaponName = "";
+                if (data.completedWaveArenas == null) data.completedWaveArenas = new List<string>();
 
                 Debug.Log("[SavePartida] Partida cargada exitosamente desde: " + savePath);
                 Debug.Log($"[SaveData] Salud: {data.healthPercentage}, Rebotes: {data.reboots}, Puntuación: {data.score}, Zona: {data.currentZoneIndex}, Fragmentos: {data.keyFragments.Count}, SecretKey: {data.hasSecretKey}, BossKey: {data.hasBossKey}, Pickups: {data.collectedPickups.Count}, BossDefeated: {data.bossDefeated}");

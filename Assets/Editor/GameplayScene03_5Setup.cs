@@ -52,9 +52,11 @@ public static class GameplayScene03_5Setup
         }
 
         EnsureGoalTo04(scene);
+        EnsureReturnTo03(scene);
         EnsureArenaBackground(scene);
         EnsureWaveManager(scene, enemyPrefab);
         ApplyWaveEnemySprites(scene);
+        WireExitsToWaveCompletion(scene);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -215,22 +217,14 @@ public static class GameplayScene03_5Setup
                 new EnemySpawn(new Vector3(59f, -1.5f, 0f), false, 70f),
                 new EnemySpawn(new Vector3(64f, -1.5f, 0f), true, 65f)
             }),
-            new WavePlan("Oleada 4 // Sobrecarga", new[]
+            new WavePlan("Oleada 4 // Ruptura final", new[]
             {
-                new EnemySpawn(new Vector3(68f, -1.5f, 0f), false, 70f),
-                new EnemySpawn(new Vector3(72f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(76f, -1.5f, 0f), false, 75f),
-                new EnemySpawn(new Vector3(80f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(84f, -1.5f, 0f), false, 75f)
-            }),
-            new WavePlan("Oleada 5 // Ruptura", new[]
-            {
-                new EnemySpawn(new Vector3(66f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(70f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(74f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(78f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(82f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(86f, -1.5f, 0f), false, 80f)
+                new EnemySpawn(new Vector3(66f, -1.5f, 0f), false, 75f),
+                new EnemySpawn(new Vector3(70f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(74f, -1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(78f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(82f, -1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(86f, -1.5f, 0f), true, 75f)
             })
         };
 
@@ -525,6 +519,75 @@ public static class GameplayScene03_5Setup
     {
         SerializedProperty property = serializedObject.FindProperty(propertyName);
         if (property != null) property.colorValue = value;
+    }
+
+    private static void EnsureReturnTo03(Scene scene)
+    {
+        GameObject go = FindByName(scene, "GoalZone_Return03");
+        if (go == null)
+        {
+            go = new GameObject("GoalZone_Return03");
+            go.transform.position = new Vector3(-8f, -1.5f, 0f);
+            go.transform.localScale = new Vector3(2f, 3f, 1f);
+            var col = go.AddComponent<BoxCollider2D>();
+            col.isTrigger = true;
+            go.AddComponent<GoalZone>();
+        }
+
+        var gz = go.GetComponent<GoalZone>();
+        if (gz == null) return;
+        var so = new SerializedObject(gz);
+        var p = so.FindProperty("sceneToLoad"); if (p != null) p.stringValue = "03_SubnivelesCorp";
+        p = so.FindProperty("delay"); if (p != null) p.floatValue = 1f;
+        p = so.FindProperty("message"); if (p != null) p.stringValue = "REGRESO // Volviendo a Subniveles Corp.";
+        p = so.FindProperty("triggerVictory"); if (p != null) p.boolValue = false;
+        p = so.FindProperty("useArrivalPosition"); if (p != null) p.boolValue = false;
+        p = so.FindProperty("targetSpawnPointName"); if (p != null) p.stringValue = "";
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(gz);
+    }
+
+    private static void WireExitsToWaveCompletion(Scene scene)
+    {
+        GameObject wmGo = FindByName(scene, "WaveManager_03_5");
+        WaveManager wm = wmGo != null ? wmGo.GetComponent<WaveManager>() : null;
+
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (GoalZone gz in root.GetComponentsInChildren<GoalZone>(true))
+            {
+                if (gz == null) continue;
+                var so = new SerializedObject(gz);
+                var sceneProp = so.FindProperty("sceneToLoad");
+                string target = sceneProp != null ? sceneProp.stringValue : "";
+                bool isExit = !string.IsNullOrWhiteSpace(target) && target != scene.name;
+                var req = so.FindProperty("requiresWavesCleared");
+                var reqWm = so.FindProperty("requiredWaveManager");
+                var msg = so.FindProperty("wavesLockedMessage");
+                if (req != null) req.boolValue = isExit;
+                if (reqWm != null) reqWm.objectReferenceValue = isExit ? wm : null;
+                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 4 oleadas para avanzar.";
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(gz);
+            }
+
+            foreach (ScenePortal sp in root.GetComponentsInChildren<ScenePortal>(true))
+            {
+                if (sp == null) continue;
+                var so = new SerializedObject(sp);
+                var sceneProp = so.FindProperty("sceneToLoad");
+                string target = sceneProp != null ? sceneProp.stringValue : "";
+                bool isExit = !string.IsNullOrWhiteSpace(target) && target != scene.name;
+                var req = so.FindProperty("requiresWavesCleared");
+                var reqWm = so.FindProperty("requiredWaveManager");
+                var msg = so.FindProperty("wavesLockedMessage");
+                if (req != null) req.boolValue = isExit;
+                if (reqWm != null) reqWm.objectReferenceValue = isExit ? wm : null;
+                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 4 oleadas para avanzar.";
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(sp);
+            }
+        }
     }
 
     private static GameObject FindByName(Scene scene, string name)

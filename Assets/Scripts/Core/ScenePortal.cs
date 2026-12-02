@@ -8,6 +8,9 @@ public class ScenePortal : MonoBehaviour
     [SerializeField, TextArea] private string message = "";
     [SerializeField] private bool useArrivalPosition;
     [SerializeField] private Vector2 arrivalPosition;
+    [SerializeField] private bool requiresWavesCleared = false;
+    [SerializeField] private WaveManager requiredWaveManager;
+    [SerializeField] private string wavesLockedMessage = "ACCESO BLOQUEADO // Completa todas las oleadas para avanzar.";
 
     private bool triggered;
 
@@ -26,6 +29,18 @@ public class ScenePortal : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (triggered || !other.CompareTag("Player") || string.IsNullOrWhiteSpace(sceneToLoad)) return;
+
+        if (requiresWavesCleared)
+        {
+            WaveManager wm = requiredWaveManager != null ? requiredWaveManager : FindAnyObjectByType<WaveManager>();
+            if (wm == null || !wm.Completed)
+            {
+                var ui = FindAnyObjectByType<UIManager>();
+                ui?.ShowTutorialMessage(wavesLockedMessage, 2f);
+                return;
+            }
+        }
+
         triggered = true;
 
         if (!string.IsNullOrWhiteSpace(message))

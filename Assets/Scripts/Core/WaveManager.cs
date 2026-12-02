@@ -32,10 +32,14 @@ public class WaveManager : MonoBehaviour
     [SerializeField, Min(0f)] private float nextWaveDelay = 1.25f;
     [SerializeField] private string waveMessagePrefix = "OLEADA";
 
+    [Header("Persistencia")]
+    [SerializeField] private string arenaId = "";
+
     public event System.Action<int> OnWaveStarted;
     public event System.Action OnAllWavesCleared;
 
     public bool Completed { get; private set; }
+    public bool HasBoss => boss != null;
 
     private readonly List<EnemyHealth> trackedEnemies = new List<EnemyHealth>();
     private int currentWaveIndex = -1;
@@ -53,6 +57,22 @@ public class WaveManager : MonoBehaviour
     {
         var col = GetComponent<Collider2D>();
         if (col != null) col.isTrigger = true;
+    }
+
+    private void Start()
+    {
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null && gm.IsWaveArenaCompleted(ArenaId))
+            MarkCompleted();
+    }
+
+    private string ArenaId
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(arenaId)) return arenaId;
+            return $"{gameObject.scene.name}/{gameObject.name}";
+        }
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -160,6 +180,9 @@ public class WaveManager : MonoBehaviour
         if (Completed) return;
         Completed = true;
         UnsubscribeWave();
+
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        if (gm != null) gm.MarkWaveArenaCompleted(ArenaId);
 
         OnAllWavesCleared?.Invoke();
         if (!string.IsNullOrEmpty(bossIncomingMessage))

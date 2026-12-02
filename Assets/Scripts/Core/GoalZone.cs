@@ -13,7 +13,10 @@ public class GoalZone : MonoBehaviour
     [SerializeField] private bool triggerVictory = true;
     [SerializeField] private bool requiresSecretKey = false;
     [SerializeField] private bool requiresBossKey = false;
+    [SerializeField] private bool requiresWavesCleared = false;
+    [SerializeField] private WaveManager requiredWaveManager;
     [SerializeField] private string lockedMessage = "Acceso bloqueado. Necesitas la llave.";
+    [SerializeField] private string wavesLockedMessage = "Acceso bloqueado. Elimina todas las oleadas.";
     [SerializeField] private bool useArrivalPosition;
     [SerializeField] private Vector2 arrivalPosition;
     [SerializeField] private string targetSpawnPointName = "";
@@ -43,6 +46,16 @@ public class GoalZone : MonoBehaviour
         {
             ui?.ShowTutorialMessage(lockedMessage, 2f);
             return;
+        }
+
+        if (requiresWavesCleared)
+        {
+            WaveManager wm = requiredWaveManager != null ? requiredWaveManager : FindAnyObjectByType<WaveManager>();
+            if (wm == null || !wm.Completed)
+            {
+                ui?.ShowTutorialMessage(wavesLockedMessage, 2f);
+                return;
+            }
         }
 
         triggered = true;
