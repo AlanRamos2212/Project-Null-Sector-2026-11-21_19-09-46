@@ -194,30 +194,43 @@ public static class GameplayScene03_5Setup
 
         WavePlan[] wavePlans =
         {
-            new WavePlan("Oleada 1 // Calibración", new[]
+            new WavePlan("Oleada 1 // Calibracion", new[]
             {
                 new EnemySpawn(new Vector3(7f, -1.5f, 0f), false, 55f),
-                new EnemySpawn(new Vector3(11f, -1.5f, 0f), false, 55f)
+                new EnemySpawn(new Vector3(11f, -1.5f, 0f), false, 55f),
+                new EnemySpawn(new Vector3(15f, -1.5f, 0f), true, 50f)
             }),
-            new WavePlan("Oleada 2 // Presión", new[]
+            new WavePlan("Oleada 2 // Presion", new[]
             {
-                new EnemySpawn(new Vector3(25f, -1.5f, 0f), false, 65f),
-                new EnemySpawn(new Vector3(30f, -1.5f, 0f), true, 60f),
-                new EnemySpawn(new Vector3(35f, -1.5f, 0f), false, 65f)
+                new EnemySpawn(new Vector3(22f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(27f, -1.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(32f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(37f, -1.5f, 0f), true, 60f)
             }),
-            new WavePlan("Oleada 3 // Intercepción", new[]
+            new WavePlan("Oleada 3 // Intercepcion", new[]
             {
-                new EnemySpawn(new Vector3(46f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(51f, -1.5f, 0f), false, 70f),
-                new EnemySpawn(new Vector3(56f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(61f, -1.5f, 0f), false, 70f)
+                new EnemySpawn(new Vector3(44f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(49f, -1.5f, 0f), false, 70f),
+                new EnemySpawn(new Vector3(54f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(59f, -1.5f, 0f), false, 70f),
+                new EnemySpawn(new Vector3(64f, -1.5f, 0f), true, 65f)
             }),
             new WavePlan("Oleada 4 // Sobrecarga", new[]
             {
                 new EnemySpawn(new Vector3(68f, -1.5f, 0f), false, 70f),
                 new EnemySpawn(new Vector3(72f, -1.5f, 0f), true, 65f),
                 new EnemySpawn(new Vector3(76f, -1.5f, 0f), false, 75f),
-                new EnemySpawn(new Vector3(79f, -1.5f, 0f), true, 65f)
+                new EnemySpawn(new Vector3(80f, -1.5f, 0f), true, 65f),
+                new EnemySpawn(new Vector3(84f, -1.5f, 0f), false, 75f)
+            }),
+            new WavePlan("Oleada 5 // Ruptura", new[]
+            {
+                new EnemySpawn(new Vector3(66f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(70f, -1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(74f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(78f, -1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(82f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(86f, -1.5f, 0f), false, 80f)
             })
         };
 
