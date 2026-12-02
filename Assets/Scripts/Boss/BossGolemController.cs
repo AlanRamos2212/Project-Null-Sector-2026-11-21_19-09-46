@@ -940,7 +940,8 @@ public sealed class BossGolemController : MonoBehaviour
 
         if (!string.IsNullOrWhiteSpace(nextSceneOnDefeat))
         {
-            GameManager.Instance.LoadScene(nextSceneOnDefeat);
+            GameManager.Instance.SetNextSpawnPoint(string.Empty);
+            GameManager.Instance.LoadRoom(nextSceneOnDefeat);
             yield break;
         }
 
