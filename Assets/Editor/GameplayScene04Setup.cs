@@ -1378,22 +1378,26 @@ public static class GameplayScene04Setup
         var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Enemy_Base.prefab");
         if (enemyPrefab == null) { Debug.LogError("[Setup04] Enemy_Base.prefab not found."); return; }
 
+        Sprite s75 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA1.PNG");
+        Sprite s50 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA2.PNG");
+        Sprite s25 = LoadSprite("Assets/Robot Shooting Game/Enemies/EA3.PNG");
+
         var spawner = boss.GetComponent<BossHealthThresholdSpawner>();
         if (spawner == null) spawner = Undo.AddComponent<BossHealthThresholdSpawner>(boss.gameObject);
         var so = new SerializedObject(spawner);
         so.FindProperty("bossHealth").objectReferenceValue = boss.GetComponent<HealthSystem>();
         SerializedProperty groups = so.FindProperty("groups");
         groups.arraySize = 3;
-        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(0), 0.75f, "BossWave_75", new[] { new Vector3(-8f,-1.5f,0f), new Vector3(8f,-1.5f,0f) });
-        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(1), 0.50f, "BossWave_50", new[] { new Vector3(-10f,-1.5f,0f), new Vector3(0f,-1.5f,0f), new Vector3(10f,-1.5f,0f) });
-        SetupGroup(scene, enemyPrefab, groups.GetArrayElementAtIndex(2), 0.25f, "BossWave_25", new[] { new Vector3(-12f,-1.5f,0f), new Vector3(-6f,-1.5f,0f), new Vector3(6f,-1.5f,0f), new Vector3(12f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, s75, groups.GetArrayElementAtIndex(0), 0.75f, "BossWave_75", new[] { new Vector3(-8f,-1.5f,0f), new Vector3(8f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, s50, groups.GetArrayElementAtIndex(1), 0.50f, "BossWave_50", new[] { new Vector3(-10f,-1.5f,0f), new Vector3(0f,-1.5f,0f), new Vector3(10f,-1.5f,0f) });
+        SetupGroup(scene, enemyPrefab, s25, groups.GetArrayElementAtIndex(2), 0.25f, "BossWave_25", new[] { new Vector3(-12f,-1.5f,0f), new Vector3(-6f,-1.5f,0f), new Vector3(6f,-1.5f,0f), new Vector3(12f,-1.5f,0f) });
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        Debug.Log("[Setup04] Boss threshold spawns added (75/50/25).");
+        Debug.Log("[Setup04] Boss threshold spawns added (75/50/25) using Robot Shooting Game enemies.");
     }
 
-    private static void SetupGroup(Scene scene, GameObject enemyPrefab, SerializedProperty group, float pct, string prefix, Vector3[] positions)
+    private static void SetupGroup(Scene scene, GameObject enemyPrefab, Sprite sprite, SerializedProperty group, float pct, string prefix, Vector3[] positions)
     {
         group.FindPropertyRelative("healthPercent").floatValue = pct;
         SerializedProperty enemies = group.FindPropertyRelative("enemies");
@@ -1409,6 +1413,11 @@ public static class GameplayScene04Setup
                 existing.transform.position = positions[i];
                 existing.SetActive(false);
                 Undo.RegisterCreatedObjectUndo(existing, "Create boss threshold enemy");
+            }
+            if (sprite != null)
+            {
+                var sr = existing.GetComponentInChildren<SpriteRenderer>(true);
+                if (sr != null) sr.sprite = sprite;
             }
             enemies.GetArrayElementAtIndex(i).objectReferenceValue = existing;
         }
