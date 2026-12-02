@@ -33,34 +33,34 @@ public sealed class BossGolemController : MonoBehaviour
 
     [Header("State timing")]
     [SerializeField, Min(0f)] private float appearFallbackDuration = 1.5f;
-    [SerializeField, Min(0f)] private float idleDuration = 2.4f;
-    [SerializeField, Min(0f)] private float telegraphDuration = 1.0f;
-    [SerializeField, Min(0f)] private float recoverDuration = 1.8f;
+    [SerializeField, Min(0f)] private float idleDuration = 1.4f;
+    [SerializeField, Min(0f)] private float telegraphDuration = 0.7f;
+    [SerializeField, Min(0f)] private float recoverDuration = 1.0f;
 
     [Header("Combat")]
-    [SerializeField, Min(0f)] private float meleeRange = 5f;
+    [SerializeField, Min(0f)] private float meleeRange = 5.5f;
     [SerializeField, Min(0f)] private float meleeReachBeyondBody = 3.7f;
-    [SerializeField, Min(0f)] private float meleeDamage = 20f;
-    [SerializeField, Min(0f)] private float meleeHitTime = 0.28f;
-    [SerializeField, Min(0f)] private float meleeAttackDuration = 0.72f;
-    [SerializeField, Min(0f)] private float laserDamage = 14f;
-    [SerializeField, Min(0f)] private float laserCastDuration = 1.0f;
-    [SerializeField, Min(0f)] private float laserHitDelay = 0.25f;
-    [SerializeField, Min(0f)] private float laserBeamDuration = 1.1f;
+    [SerializeField, Min(0f)] private float meleeDamage = 25f;
+    [SerializeField, Min(0f)] private float meleeHitTime = 0.22f;
+    [SerializeField, Min(0f)] private float meleeAttackDuration = 0.6f;
+    [SerializeField, Min(0f)] private float laserDamage = 18f;
+    [SerializeField, Min(0f)] private float laserCastDuration = 0.7f;
+    [SerializeField, Min(0f)] private float laserHitDelay = 0.15f;
+    [SerializeField, Min(0f)] private float laserBeamDuration = 0.9f;
     [SerializeField, Min(1f)] private float laserRange = 25f;
     [SerializeField, Min(0.1f)] private float laserThickness = 0.75f;
     [Header("Barrido de brazo (saltable)")]
-    [SerializeField, Min(0f)] private float sweepDamage = 20f;
+    [SerializeField, Min(0f)] private float sweepDamage = 24f;
     [SerializeField, Min(0.5f)] private float sweepRange = 14f;
-    [SerializeField, Min(0.1f)] private float sweepDuration = 0.7f;
+    [SerializeField, Min(0.1f)] private float sweepDuration = 0.55f;
     [Tooltip("Altura máxima sobre el suelo a la que golpea el barrido; saltar por encima lo esquiva.")]
     [SerializeField, Min(0.2f)] private float sweepHeight = 1.4f;
-    [SerializeField, Range(0.1f, 0.9f)] private float phaseTwoHealthThreshold = 0.5f;
-    [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.82f;
+    [SerializeField, Range(0.1f, 0.9f)] private float phaseTwoHealthThreshold = 0.6f;
+    [SerializeField, Range(0.4f, 1f)] private float phaseTwoTimingMultiplier = 0.72f;
 
     [Header("Escalado")]
     [SerializeField] private float maxAggressionTime = 150f;
-    [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.82f;
+    [SerializeField, Range(0.5f, 1f)] private float maxTimeAggressionMultiplier = 0.7f;
 
     [Header("Colapso/Victoria")]
     [SerializeField, Min(0f)] private float collapseDelay = 0.8f;
@@ -77,7 +77,7 @@ public sealed class BossGolemController : MonoBehaviour
 
     [Header("Movement")]
     [SerializeField] private bool followPlayer = true;
-    [SerializeField, Min(0f)] private float moveSpeed = 2.5f;
+    [SerializeField, Min(0f)] private float moveSpeed = 4f;
     [SerializeField] private float minFollowX = -3f;
     [SerializeField] private float maxFollowX = 27f;
 
@@ -932,8 +932,13 @@ public sealed class BossGolemController : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.7f);
 
         if (GameManager.Instance == null)
-            Debug.LogError("[BossGolemController] GameManager is missing; cannot enter the Victory state.", this);
-        GameManager.Instance?.RequestVictory();
+        {
+            Debug.LogError("[BossGolemController] GameManager is missing; cannot continue to zone 05.", this);
+            SceneManager.LoadScene("05_NuevaZona");
+            yield break;
+        }
+        GameManager.Instance.SetNextSpawnPoint(string.Empty);
+        GameManager.Instance.LoadRoom("05_NuevaZona");
     }
 
     public void RestoreDefeatedForRun()
@@ -970,22 +975,26 @@ public sealed class BossGolemController : MonoBehaviour
 
     private void CollapseArenaFloor()
     {
-        GameObject ground = GameObject.Find("Ground");
-        if (ground != null)
+        void CollapseRoot(GameObject root)
         {
-            Collider2D[] groundColliders = ground.GetComponentsInChildren<Collider2D>(true);
-            foreach (Collider2D groundCollider in groundColliders)
+            if (root == null) return;
+            Collider2D[] cols = root.GetComponentsInChildren<Collider2D>(true);
+            foreach (Collider2D col in cols)
             {
-                if (groundCollider != null)
-                    groundCollider.enabled = false;
+                if (col != null) col.enabled = false;
             }
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer rend in rends)
+            {
+                if (rend != null) rend.enabled = false;
+            }
+        }
 
-            Renderer[] groundRenderers = ground.GetComponentsInChildren<Renderer>(true);
-            foreach (Renderer groundRenderer in groundRenderers)
-            {
-                if (groundRenderer != null)
-                    groundRenderer.enabled = false;
-            }
+        string[] collapseNames = { "Ground", "MetroidvaniaLayout", "Platforms", "Arena", "Floor" };
+        foreach (string name in collapseNames)
+        {
+            GameObject root = GameObject.Find(name);
+            if (root != null) CollapseRoot(root);
         }
 
         Tilemap tilemap = UnityEngine.Object.FindAnyObjectByType<Tilemap>();
@@ -1000,22 +1009,15 @@ public sealed class BossGolemController : MonoBehaviour
         GameObject[] rootObjects = SceneManager.GetActiveScene().GetRootGameObjects();
         foreach (GameObject rootObject in rootObjects)
         {
-            if (rootObject == null || !rootObject.name.StartsWith("Platform_", StringComparison.Ordinal))
-                continue;
-
-            Collider2D[] platformColliders = rootObject.GetComponentsInChildren<Collider2D>(true);
-            foreach (Collider2D platformCollider in platformColliders)
-            {
-                if (platformCollider != null)
-                    platformCollider.enabled = false;
-            }
-
-            Renderer[] platformRenderers = rootObject.GetComponentsInChildren<Renderer>(true);
-            foreach (Renderer platformRenderer in platformRenderers)
-            {
-                if (platformRenderer != null)
-                    platformRenderer.enabled = false;
-            }
+            if (rootObject == null) continue;
+            string n = rootObject.name;
+            bool shouldCollapse = n.StartsWith("Platform_", StringComparison.Ordinal)
+                || n.IndexOf("Platform", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("MetroidvaniaLayout", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.Equals("Ground", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("Floor", StringComparison.OrdinalIgnoreCase);
+            if (!shouldCollapse) continue;
+            CollapseRoot(rootObject);
         }
     }
 

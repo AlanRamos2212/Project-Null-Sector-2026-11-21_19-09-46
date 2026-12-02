@@ -293,7 +293,7 @@ public static class GameplayScene04Setup
             var moveSpeedProp = bossSo.FindProperty("moveSpeed");
             if (moveSpeedProp != null && !Mathf.Approximately(moveSpeedProp.floatValue, 2.5f))
             {
-                moveSpeedProp.floatValue = 2.5f;
+                moveSpeedProp.floatValue = 4f;
                 followChanged = true;
             }
 
@@ -351,21 +351,21 @@ public static class GameplayScene04Setup
             var idleDurationProp = bossSo.FindProperty("idleDuration");
             if (idleDurationProp != null && !Mathf.Approximately(idleDurationProp.floatValue, 2.4f))
             {
-                idleDurationProp.floatValue = 2.4f;
+                idleDurationProp.floatValue = 1.4f;
                 changed = true;
             }
 
             var telegraphDurationProp = bossSo.FindProperty("telegraphDuration");
             if (telegraphDurationProp != null && !Mathf.Approximately(telegraphDurationProp.floatValue, 1.0f))
             {
-                telegraphDurationProp.floatValue = 1.0f;
+                telegraphDurationProp.floatValue = 0.7f;
                 changed = true;
             }
 
             var recoverDurationProp = bossSo.FindProperty("recoverDuration");
             if (recoverDurationProp != null && !Mathf.Approximately(recoverDurationProp.floatValue, 1.8f))
             {
-                recoverDurationProp.floatValue = 1.8f;
+                recoverDurationProp.floatValue = 1.0f;
                 changed = true;
             }
 
@@ -393,7 +393,7 @@ public static class GameplayScene04Setup
             var phaseTwoTimingMultiplierProp = bossSo.FindProperty("phaseTwoTimingMultiplier");
             if (phaseTwoTimingMultiplierProp != null && !Mathf.Approximately(phaseTwoTimingMultiplierProp.floatValue, 0.82f))
             {
-                phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+                phaseTwoTimingMultiplierProp.floatValue = 0.72f;
                 changed = true;
             }
 
@@ -407,21 +407,21 @@ public static class GameplayScene04Setup
             var maxTimeAggressionMultiplierProp = bossSo.FindProperty("maxTimeAggressionMultiplier");
             if (maxTimeAggressionMultiplierProp != null && !Mathf.Approximately(maxTimeAggressionMultiplierProp.floatValue, 0.82f))
             {
-                maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+                maxTimeAggressionMultiplierProp.floatValue = 0.7f;
                 changed = true;
             }
 
             var meleeDamageProp = bossSo.FindProperty("meleeDamage");
             if (meleeDamageProp != null && !Mathf.Approximately(meleeDamageProp.floatValue, 20f))
             {
-                meleeDamageProp.floatValue = 20f;
+                meleeDamageProp.floatValue = 25f;
                 changed = true;
             }
 
             var laserDamageProp = bossSo.FindProperty("laserDamage");
             if (laserDamageProp != null && !Mathf.Approximately(laserDamageProp.floatValue, 14f))
             {
-                laserDamageProp.floatValue = 14f;
+                laserDamageProp.floatValue = 18f;
                 changed = true;
             }
 
@@ -962,27 +962,27 @@ public static class GameplayScene04Setup
         bcSo.FindProperty("exitGate").objectReferenceValue = exitGate;
         bcSo.FindProperty("scoreReward").intValue = 1000;
         var idleDurationProp = bcSo.FindProperty("idleDuration");
-        if (idleDurationProp != null) idleDurationProp.floatValue = 2.4f;
+        if (idleDurationProp != null) idleDurationProp.floatValue = 1.4f;
         var telegraphDurationProp = bcSo.FindProperty("telegraphDuration");
-        if (telegraphDurationProp != null) telegraphDurationProp.floatValue = 1.0f;
+        if (telegraphDurationProp != null) telegraphDurationProp.floatValue = 0.7f;
         var recoverDurationProp = bcSo.FindProperty("recoverDuration");
-        if (recoverDurationProp != null) recoverDurationProp.floatValue = 1.8f;
+        if (recoverDurationProp != null) recoverDurationProp.floatValue = 1.0f;
         var meleeAttackDurationProp = bcSo.FindProperty("meleeAttackDuration");
-        if (meleeAttackDurationProp != null) meleeAttackDurationProp.floatValue = 0.72f;
+        if (meleeAttackDurationProp != null) meleeAttackDurationProp.floatValue = 0.6f;
         var laserCastDurationProp = bcSo.FindProperty("laserCastDuration");
-        if (laserCastDurationProp != null) laserCastDurationProp.floatValue = 1.0f;
+        if (laserCastDurationProp != null) laserCastDurationProp.floatValue = 0.7f;
         var laserBeamDurationProp = bcSo.FindProperty("laserBeamDuration");
-        if (laserBeamDurationProp != null) laserBeamDurationProp.floatValue = 1.1f;
+        if (laserBeamDurationProp != null) laserBeamDurationProp.floatValue = 0.9f;
         var phaseTwoTimingMultiplierProp = bcSo.FindProperty("phaseTwoTimingMultiplier");
-        if (phaseTwoTimingMultiplierProp != null) phaseTwoTimingMultiplierProp.floatValue = 0.82f;
+        if (phaseTwoTimingMultiplierProp != null) phaseTwoTimingMultiplierProp.floatValue = 0.72f;
         var maxAggressionTimeProp = bcSo.FindProperty("maxAggressionTime");
         if (maxAggressionTimeProp != null) maxAggressionTimeProp.floatValue = 150f;
         var maxTimeAggressionMultiplierProp = bcSo.FindProperty("maxTimeAggressionMultiplier");
-        if (maxTimeAggressionMultiplierProp != null) maxTimeAggressionMultiplierProp.floatValue = 0.82f;
+        if (maxTimeAggressionMultiplierProp != null) maxTimeAggressionMultiplierProp.floatValue = 0.7f;
         var meleeDamageProp = bcSo.FindProperty("meleeDamage");
-        if (meleeDamageProp != null) meleeDamageProp.floatValue = 20f;
+        if (meleeDamageProp != null) meleeDamageProp.floatValue = 25f;
         var laserDamageProp = bcSo.FindProperty("laserDamage");
-        if (laserDamageProp != null) laserDamageProp.floatValue = 14f;
+        if (laserDamageProp != null) laserDamageProp.floatValue = 18f;
         var explosionFramesProp = bcSo.FindProperty("explosionFrames");
         if (explosionFramesProp != null)
         {

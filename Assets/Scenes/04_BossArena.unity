@@ -44301,28 +44301,28 @@ MonoBehaviour:
   playerTarget: {fileID: 115605868}
   exitGate: {fileID: 0}
   appearFallbackDuration: 1.5
-  idleDuration: 2.4
-  telegraphDuration: 1
-  recoverDuration: 1.8
-  meleeRange: 5
+  idleDuration: 1.4
+  telegraphDuration: 0.7
+  recoverDuration: 1
+  meleeRange: 5.5
   meleeReachBeyondBody: 3.7
-  meleeDamage: 20
-  meleeHitTime: 0.28
-  meleeAttackDuration: 0.72
-  laserDamage: 14
-  laserCastDuration: 1
-  laserHitDelay: 0.25
-  laserBeamDuration: 1.1
+  meleeDamage: 25
+  meleeHitTime: 0.22
+  meleeAttackDuration: 0.6
+  laserDamage: 18
+  laserCastDuration: 0.7
+  laserHitDelay: 0.15
+  laserBeamDuration: 0.9
   laserRange: 25
   laserThickness: 0.75
-  sweepDamage: 20
+  sweepDamage: 24
   sweepRange: 14
-  sweepDuration: 0.7
+  sweepDuration: 0.55
   sweepHeight: 1.4
-  phaseTwoHealthThreshold: 0.5
-  phaseTwoTimingMultiplier: 0.82
+  phaseTwoHealthThreshold: 0.6
+  phaseTwoTimingMultiplier: 0.72
   maxAggressionTime: 150
-  maxTimeAggressionMultiplier: 0.82
+  maxTimeAggressionMultiplier: 0.7
   collapseDelay: 0.8
   fallWaitTimeout: 4
   fallYThreshold: -12
@@ -44334,7 +44334,7 @@ MonoBehaviour:
   victoryShakeDuration: 0.6
   victoryShakeIntensity: 0.3
   followPlayer: 1
-  moveSpeed: 2.5
+  moveSpeed: 4
   minFollowX: -13
   maxFollowX: 38
   scoreReward: 1000
