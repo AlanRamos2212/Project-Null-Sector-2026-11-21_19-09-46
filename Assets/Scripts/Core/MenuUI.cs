@@ -107,14 +107,20 @@ public class MenuUI : MonoBehaviour
     private void OnNewGameClicked()
     {
         Debug.Log($"[Menú] Nueva partida seleccionada. Cargando escena: {gameplaySceneName}");
-        if (Application.CanStreamedLevelBeLoaded(gameplaySceneName))
+        GameManager gameManager = GameManager.Instance;
+        if (gameManager == null)
         {
-            SceneManager.LoadScene(gameplaySceneName);
+            Debug.LogError("[MenuUI] GameManager is missing; a new game cannot be initialized.");
+            return;
         }
-        else
+
+        if (!Application.CanStreamedLevelBeLoaded(gameplaySceneName))
         {
             Debug.LogWarning($"[MenuUI] La escena '{gameplaySceneName}' no está en Build Settings o no existe. Añádela en File > Build Settings.");
+            return;
         }
+
+        gameManager.StartNewGame(gameplaySceneName);
     }
 
     /// <summary>

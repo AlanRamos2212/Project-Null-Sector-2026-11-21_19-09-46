@@ -340,15 +340,20 @@ public class PlayerController : MonoBehaviour
         {
             if (Time.time >= lastShootTime + shootCooldown)
             {
+                bool aimingUp = moveInput.y > 0.5f ||
+                    (Keyboard.current != null && Keyboard.current.wKey.isPressed);
+                Vector2 shotDirection = aimingUp
+                    ? Vector2.up
+                    : spriteRenderer != null && spriteRenderer.flipX ? Vector2.left : Vector2.right;
                 if (weaponIsBurst)
                 {
                     if (burstRoutine != null) StopCoroutine(burstRoutine);
-                    burstRoutine = StartCoroutine(BurstFireRoutine());
+                    burstRoutine = StartCoroutine(BurstFireRoutine(shotDirection));
                     lastShootTime = Time.time;
                 }
                 else
                 {
-                    PerformShoot();
+                    PerformShoot(shotDirection);
                     lastShootTime = Time.time;
                 }
             }
@@ -511,7 +516,15 @@ public class PlayerController : MonoBehaviour
     public void PerformShoot()
     {
         Vector2 dir = spriteRenderer != null && spriteRenderer.flipX ? Vector2.left : Vector2.right;
-        Vector3 spawnPos = firePoint != null ? firePoint.position : transform.position + (Vector3)(dir * 0.8f);
+        PerformShoot(dir);
+    }
+
+    private void PerformShoot(Vector2 dir)
+    {
+        dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : Vector2.right;
+        Vector3 spawnPos = dir == Vector2.up
+            ? transform.position + Vector3.up * 0.8f
+            : firePoint != null ? firePoint.position : transform.position + (Vector3)(dir * 0.8f);
         GameObject prefab = GetBulletPrefab();
         if (prefab == null)
         {
@@ -539,14 +552,14 @@ public class PlayerController : MonoBehaviour
             animator.SetTrigger("Shoot");
     }
 
-    private IEnumerator BurstFireRoutine()
+    private IEnumerator BurstFireRoutine(Vector2 direction)
     {
         int shots = Mathf.Max(1, burstCount);
         for (int i = 0; i < shots; i++)
         {
             if (this == null || !hasWeapon) break;
 
-            PerformShoot();
+            PerformShoot(direction);
 
             if (i < shots - 1)
                 yield return new WaitForSeconds(burstInterval);

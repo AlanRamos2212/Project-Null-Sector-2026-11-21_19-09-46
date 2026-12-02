@@ -7,6 +7,8 @@ using UnityEngine.UI;
 /// </summary>
 public class IntroSequence : MonoBehaviour
 {
+    private static bool hasPlayed;
+
     [SerializeField] private Image fadeImage;
     [SerializeField] private Text introText;
     [SerializeField] private float fadeDuration = 1.5f;
@@ -19,6 +21,16 @@ public class IntroSequence : MonoBehaviour
 
     private void Start()
     {
+        GameManager manager = GameManager.Instance;
+        if (hasPlayed || (manager != null && manager.CurrentState == GameState.TerminalMenu))
+        {
+            hasPlayed = true;
+            if (fadeImage != null) fadeImage.gameObject.SetActive(false);
+            if (introText != null) introText.gameObject.SetActive(false);
+            return;
+        }
+
+        hasPlayed = true;
         StartCoroutine(Run());
     }
 

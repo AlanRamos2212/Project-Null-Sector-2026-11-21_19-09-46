@@ -933,12 +933,12 @@ public sealed class BossGolemController : MonoBehaviour
 
         if (GameManager.Instance == null)
         {
-            Debug.LogError("[BossGolemController] GameManager is missing; cannot continue to zone 05.", this);
-            SceneManager.LoadScene("05_NuevaZona");
+            Debug.LogError("[BossGolemController] GameManager is missing; cannot enter the Victory state.", this);
             yield break;
         }
-        GameManager.Instance.SetNextSpawnPoint(string.Empty);
-        GameManager.Instance.LoadRoom("05_NuevaZona");
+
+        GameManager.Instance.RequestVictory();
+        uiManager?.DimScreen(0f, 0.6f);
     }
 
     public void RestoreDefeatedForRun()

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -88,6 +89,48 @@ public class UIManager : MonoBehaviour
     private Coroutine damageFlashRoutine;
     private float lastKnownHealthPct = 1f;
     private CanvasGroup terminalMessageGroup;
+    private GameObject introBriefingPanel;
+    private Image introBriefingArtwork;
+    private Text introBriefingTitle;
+    private Text introBriefingBody;
+    private Text introBriefingProgress;
+    private Text introBriefingArtworkLabel;
+    private Button introBriefingPreviousButton;
+    private Button introBriefingContinueButton;
+    private int introBriefingPage;
+    private bool introBriefingActive;
+
+    private static readonly string[] IntroBriefingTitles =
+    {
+        "PROTOCOLO DE ACCESO",
+        "CONTROLES Y EQUIPO",
+        "AMENAZAS Y OLEADAS",
+        "INTEGRIDAD Y REINICIO"
+    };
+
+    private static readonly string[] IntroBriefingBodies =
+    {
+        "Explora las salas y reúne los cinco fragmentos fucsia. Algunas puertas requieren una llave concreta; revisa los mensajes de terminal y el contador de acceso.",
+        "Muévete con A/D o flechas y salta con Espacio. Ataca con clic izquierdo o Enter. Con arma equipada, mantén W y dispara para lanzar hacia arriba.",
+        "Los enemigos patrullan y te dañan al contacto. Usa disparos o combate cercano, esquiva sus ataques y supera todas las oleadas antes de acercarte al jefe.",
+        "Los botiquines recuperan salud. El daño se conserva al cambiar de sala; caer al vacío provoca un reinicio en el inicio o checkpoint y consume un intento."
+    };
+
+    private static readonly string[] IntroBriefingArtworkNames =
+    {
+        "KeyFragment",
+        "WeaponHolder",
+        "Enemy",
+        "Medkit"
+    };
+
+    private static readonly string[] IntroBriefingArtworkLabels =
+    {
+        "FRAGMENTO DE ACCESO",
+        "EQUIPO DE COMBATE",
+        "ENEMIGO HOSTIL",
+        "BOTIQUÍN"
+    };
 
     // Usado por GameManager para orientar la cámara/cinemática a un waypoint.
     public Transform CinemachineTarget { get; set; }
@@ -194,6 +237,14 @@ public class UIManager : MonoBehaviour
 
     private void Update()
     {
+        if (introBriefingActive)
+        {
+            if (Keyboard.current != null &&
+                (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame))
+                AdvanceIntroBriefing();
+            return;
+        }
+
         if (bossHealthFill == null || !bossHealthFill.gameObject.activeInHierarchy) return;
         bossHealthFill.fillAmount = Mathf.MoveTowards(bossHealthFill.fillAmount, bossHealthTarget,
             bossHealthBarSpeed * Time.unscaledDeltaTime);
@@ -398,6 +449,225 @@ public class UIManager : MonoBehaviour
         messageRect.offsetMin = new Vector2(12f, 10f);
         messageRect.offsetMax = new Vector2(-12f, -30f);
         terminalMessagePanel.SetActive(false);
+    }
+
+    public bool ShowIntroBriefing()
+    {
+        if (!EnsureIntroBriefingUI())
+        {
+            Debug.LogError("[UIManager] Cannot show the intro briefing because no Canvas is available.", this);
+            return false;
+        }
+
+        introBriefingPage = 0;
+        introBriefingActive = true;
+        introBriefingPanel.SetActive(true);
+        introBriefingPanel.transform.SetAsLastSibling();
+        RefreshIntroBriefingPage();
+        Time.timeScale = 0f;
+        return true;
+    }
+
+    private bool EnsureIntroBriefingUI()
+    {
+        if (introBriefingPanel != null)
+            return true;
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null)
+            canvas = FindAnyObjectByType<Canvas>();
+        if (canvas == null)
+            return false;
+
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null)
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        introBriefingPanel = new GameObject("IntroBriefingModal", typeof(RectTransform), typeof(Image));
+        introBriefingPanel.transform.SetParent(canvas.transform, false);
+        Image overlay = introBriefingPanel.GetComponent<Image>();
+        overlay.color = new Color(0.005f, 0.012f, 0.02f, 0.9f);
+        overlay.raycastTarget = true;
+        StretchToParent(introBriefingPanel.GetComponent<RectTransform>());
+
+        GameObject card = new GameObject("BriefingCard", typeof(RectTransform), typeof(Image));
+        card.transform.SetParent(introBriefingPanel.transform, false);
+        card.GetComponent<Image>().color = new Color(0.025f, 0.055f, 0.075f, 0.98f);
+        RectTransform cardRect = card.GetComponent<RectTransform>();
+        cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.sizeDelta = new Vector2(900f, 560f);
+
+        introBriefingTitle = CreateBriefingText(card.transform, "Title", font, 30, FontStyle.Bold,
+            new Color(0.3f, 0.95f, 1f), TextAnchor.MiddleCenter);
+        SetBriefingRect(introBriefingTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f),
+            new Vector2(0f, 1f), new Vector2(30f, -72f), new Vector2(-30f, -20f));
+
+        introBriefingArtwork = new GameObject("Artwork", typeof(RectTransform), typeof(Image))
+            .GetComponent<Image>();
+        introBriefingArtwork.transform.SetParent(card.transform, false);
+        introBriefingArtwork.preserveAspect = true;
+        introBriefingArtwork.raycastTarget = false;
+        RectTransform artworkRect = introBriefingArtwork.rectTransform;
+        artworkRect.anchorMin = artworkRect.anchorMax = new Vector2(0.5f, 0.5f);
+        artworkRect.anchoredPosition = new Vector2(0f, 56f);
+        artworkRect.sizeDelta = new Vector2(150f, 150f);
+
+        introBriefingArtworkLabel = CreateBriefingText(card.transform, "ArtworkLabel", font, 15, FontStyle.Bold,
+            new Color(1f, 0.35f, 0.8f), TextAnchor.MiddleCenter);
+        SetBriefingRect(introBriefingArtworkLabel.rectTransform, new Vector2(0.1f, 0.5f),
+            new Vector2(0.9f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(0f, -4f));
+
+        introBriefingBody = CreateBriefingText(card.transform, "Body", font, 20, FontStyle.Normal,
+            Color.white, TextAnchor.MiddleCenter);
+        introBriefingBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+        introBriefingBody.verticalOverflow = VerticalWrapMode.Overflow;
+        SetBriefingRect(introBriefingBody.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f),
+            new Vector2(0f, 0f), new Vector2(40f, 108f), new Vector2(-40f, -66f));
+
+        introBriefingProgress = CreateBriefingText(card.transform, "Progress", font, 15, FontStyle.Normal,
+            new Color(0.55f, 0.75f, 0.8f), TextAnchor.MiddleCenter);
+        SetBriefingRect(introBriefingProgress.rectTransform, new Vector2(0.35f, 0f),
+            new Vector2(0.65f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 68f), new Vector2(0f, 96f));
+
+        introBriefingPreviousButton = CreateBriefingButton(card.transform, "Previous", "ANTERIOR", font);
+        SetBriefingRect(introBriefingPreviousButton.GetComponent<RectTransform>(),
+            new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(32f, 24f), new Vector2(196f, 72f));
+        introBriefingPreviousButton.onClick.AddListener(PreviousIntroBriefingPage);
+
+        introBriefingContinueButton = CreateBriefingButton(card.transform, "Continue", "CONTINUAR [ENTER]", font);
+        SetBriefingRect(introBriefingContinueButton.GetComponent<RectTransform>(),
+            new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
+            new Vector2(-272f, 24f), new Vector2(-32f, 72f));
+        introBriefingContinueButton.onClick.AddListener(AdvanceIntroBriefing);
+
+        introBriefingPanel.SetActive(false);
+        return true;
+    }
+
+    private static Text CreateBriefingText(
+        Transform parent,
+        string objectName,
+        Font font,
+        int fontSize,
+        FontStyle style,
+        Color color,
+        TextAnchor alignment)
+    {
+        GameObject textObject = new GameObject(objectName, typeof(RectTransform), typeof(Text));
+        textObject.transform.SetParent(parent, false);
+        Text text = textObject.GetComponent<Text>();
+        text.font = font;
+        text.fontSize = fontSize;
+        text.fontStyle = style;
+        text.color = color;
+        text.alignment = alignment;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private static Button CreateBriefingButton(Transform parent, string objectName, string label, Font font)
+    {
+        GameObject buttonObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Image buttonImage = buttonObject.GetComponent<Image>();
+        buttonImage.color = new Color(0.08f, 0.3f, 0.36f, 1f);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = buttonImage;
+
+        Text labelText = CreateBriefingText(buttonObject.transform, "Label", font, 17, FontStyle.Bold,
+            Color.white, TextAnchor.MiddleCenter);
+        StretchToParent(labelText.rectTransform);
+        labelText.text = label;
+        return button;
+    }
+
+    private void RefreshIntroBriefingPage()
+    {
+        introBriefingTitle.text = IntroBriefingTitles[introBriefingPage];
+        introBriefingBody.text = IntroBriefingBodies[introBriefingPage];
+        introBriefingProgress.text = $"{introBriefingPage + 1} / {IntroBriefingTitles.Length}";
+        introBriefingArtworkLabel.text = IntroBriefingArtworkLabels[introBriefingPage];
+        introBriefingArtwork.sprite = FindBriefingArtwork(IntroBriefingArtworkNames[introBriefingPage]);
+        introBriefingArtwork.color = introBriefingArtwork.sprite == null
+            ? new[] { new Color(1f, 0.05f, 0.72f), new Color(0.2f, 0.85f, 1f),
+                new Color(1f, 0.35f, 0.15f), new Color(0.25f, 1f, 0.55f) }[introBriefingPage]
+            : Color.white;
+        introBriefingPreviousButton.interactable = introBriefingPage > 0;
+        introBriefingContinueButton.GetComponentInChildren<Text>().text =
+            introBriefingPage == IntroBriefingTitles.Length - 1 ? "INICIAR [ENTER]" : "CONTINUAR [ENTER]";
+    }
+
+    private static Sprite FindBriefingArtwork(string objectNamePrefix)
+    {
+        SpriteRenderer[] renderers = FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include);
+        foreach (SpriteRenderer renderer in renderers)
+        {
+            if (renderer == null || renderer.sprite == null)
+                continue;
+            string objectName = renderer.gameObject.name;
+            bool matches = objectNamePrefix == "KeyFragment"
+                ? objectName.Contains("KeyFragment") || objectName.Contains("BossKey")
+                : objectNamePrefix == "Enemy"
+                    ? objectName.Contains("Enemy") || renderer.GetComponentInParent<EnemyAI>() != null
+                    : objectNamePrefix == "Medkit"
+                        ? objectName.Contains("Medkit") || objectName.Contains("HealthPack") ||
+                            objectName.Contains("Prop_Energy")
+                        : objectName.Contains("WeaponHolder");
+            if (matches)
+                return renderer.sprite;
+        }
+        return null;
+    }
+
+    private void PreviousIntroBriefingPage()
+    {
+        if (introBriefingPage <= 0) return;
+        introBriefingPage--;
+        RefreshIntroBriefingPage();
+    }
+
+    private void AdvanceIntroBriefing()
+    {
+        if (!introBriefingActive) return;
+        if (introBriefingPage < IntroBriefingTitles.Length - 1)
+        {
+            introBriefingPage++;
+            RefreshIntroBriefingPage();
+            return;
+        }
+
+        introBriefingActive = false;
+        introBriefingPanel.SetActive(false);
+        if (gameManager == null)
+            gameManager = GameManager.Instance;
+        if (gameManager != null)
+            gameManager.TransitionToState(GameState.Playing);
+        else
+            Debug.LogError("[UIManager] GameManager is missing; the intro briefing cannot resume gameplay.", this);
+    }
+
+    private static void StretchToParent(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static void SetBriefingRect(
+        RectTransform rect,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        Vector2 pivot,
+        Vector2 offsetMin,
+        Vector2 offsetMax)
+    {
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.pivot = pivot;
+        rect.offsetMin = offsetMin;
+        rect.offsetMax = offsetMax;
     }
 
     public void ShowVoiceMessage(string message, float duration = 4f)

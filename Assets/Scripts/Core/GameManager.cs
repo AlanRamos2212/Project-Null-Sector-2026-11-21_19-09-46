@@ -289,6 +289,18 @@ public class GameManager : MonoBehaviour
             StartCoroutine(ReapplyWeaponNextFrame(scene.name));
         PlayMusicForScene(scene);
 
+        if (resetRunState && scene.name == "02_SubnivelesCorp")
+        {
+            if (uiManager == null)
+                Debug.LogError("[GameManager] Intro briefing cannot be shown; UIManager is missing.");
+            else
+            {
+                TransitionToState(GameState.TerminalMenu);
+                if (!uiManager.ShowIntroBriefing())
+                    TransitionToState(GameState.Playing);
+            }
+        }
+
         Debug.Log($"[GameManager] Escena cargada: {scene.name}. Estado actual: {CurrentState}");
     }
 

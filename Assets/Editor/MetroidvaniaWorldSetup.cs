@@ -147,6 +147,7 @@ public static class MetroidvaniaWorldSetup
         GameObject keyPrefab,
         GameObject[] platforms)
     {
+        SetGroundSpan(scene, -15f, 72f);
         AddPlatforms(scene, layout, platforms, new[]
         {
             new Vector3(20f, 2.2f, 0f), new Vector3(24f, 3.35f, 0f),
@@ -157,6 +158,8 @@ public static class MetroidvaniaWorldSetup
         }, 3.5f, 0.65f, "Route02_Upper");
 
         EnsureKeyFragment(scene, layout, keyPrefab, 0, "UpperRoute", new Vector3(18f, 2.1f, 0f));
+        SpawnHealthPack(scene, layout, healthPackPrefab, "Medkit_02_Entry",
+            new Vector3(13f, -1.5f, 0f), "02_SubnivelesCorp/Medkit_02_Entry");
         CreateTerminal(scene, layout, "Terminal02_Controls", new Vector3(0f, -1.5f, 0f),
             "CONTROLES // A-D mover | Espacio saltar | Clic izq. disparar. Las plataformas altas esconden rutas y recursos.");
         CreateTerminal(scene, layout, "Terminal02_Parkour", new Vector3(20f, 3.4f, 0f),
@@ -173,6 +176,7 @@ public static class MetroidvaniaWorldSetup
         GameObject keyPrefab,
         GameObject[] platforms)
     {
+        SetGroundSpan(scene, -15f, 126f);
         AddPlatforms(scene, layout, platforms, new[]
         {
             new Vector3(22f, 0.65f, 0f), new Vector3(31f, 2.15f, 0f),

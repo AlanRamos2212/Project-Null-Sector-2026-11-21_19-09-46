@@ -1047,14 +1047,25 @@ public static class GameplayScene04Setup
         var bossProperty = waveSo.FindProperty("boss");
         if (bossProperty != null && bossProperty.objectReferenceValue != bossController.gameObject)
             bossProperty.objectReferenceValue = bossController.gameObject;
-        if (waves != null && waves.arraySize == 0)
+        bool configureWaves = waves == null || waves.arraySize != 6;
+        if (!configureWaves)
         {
+            int[] expectedCounts = { 4, 3, 3, 3, 5, 5 };
+            for (int i = 0; i < expectedCounts.Length; i++)
+            {
+                SerializedProperty enemies = waves.GetArrayElementAtIndex(i).FindPropertyRelative("enemies");
+                if (enemies == null || enemies.arraySize != expectedCounts[i])
+                {
+                    configureWaves = true;
+                    break;
+                }
+            }
+        }
+
+        if (configureWaves)
             ConfigureBossWaves(waveManager, bossController.gameObject, scene);
-        }
         else
-        {
             waveSo.ApplyModifiedPropertiesWithoutUndo();
-        }
         EditorUtility.SetDirty(trigger);
     }
 
@@ -1068,28 +1079,52 @@ public static class GameplayScene04Setup
             return;
         }
 
-        GameObject[] waveOne =
+        GameObject[] oldEnemies = scene.GetRootGameObjects();
+        foreach (GameObject oldEnemy in oldEnemies)
+            if (oldEnemy != null && oldEnemy.name.StartsWith("BossWave_", System.StringComparison.Ordinal))
+                Undo.DestroyObjectImmediate(oldEnemy);
+
+        int[][] wavePositions =
         {
-            CreateWaveEnemy(enemyPrefab, scene, "BossWave_01_A", new Vector3(12.5f, -1.9f, 0f)),
-            CreateWaveEnemy(enemyPrefab, scene, "BossWave_01_B", new Vector3(14f, -1.9f, 0f))
+            new[] { 8, 12, 16, 20 },
+            new[] { 9, 14, 19 },
+            new[] { 8, 14, 20 },
+            new[] { 9, 14, 19 },
+            new[] { 7, 11, 15, 19, 23 },
+            new[] { 7, 11, 15, 19, 23 }
         };
-        GameObject[] waveTwo =
+        GameObject[][] enemyWaves = new GameObject[wavePositions.Length][];
+        bool creationFailed = false;
+        for (int waveIndex = 0; waveIndex < wavePositions.Length; waveIndex++)
         {
-            CreateWaveEnemy(enemyPrefab, scene, "BossWave_02_A", new Vector3(15.5f, -1.9f, 0f)),
-            CreateWaveEnemy(enemyPrefab, scene, "BossWave_02_B", new Vector3(17f, -1.9f, 0f))
-        };
-        if (waveOne[0] == null || waveOne[1] == null || waveTwo[0] == null || waveTwo[1] == null)
+            enemyWaves[waveIndex] = new GameObject[wavePositions[waveIndex].Length];
+            for (int enemyIndex = 0; enemyIndex < wavePositions[waveIndex].Length; enemyIndex++)
+            {
+                string enemyName = $"BossWave_{waveIndex + 1:00}_{enemyIndex + 1:00}";
+                Vector3 position = new Vector3(wavePositions[waveIndex][enemyIndex], -1.9f, 0f);
+                enemyWaves[waveIndex][enemyIndex] = CreateWaveEnemy(enemyPrefab, scene, enemyName, position);
+                if (enemyWaves[waveIndex][enemyIndex] == null)
+                    creationFailed = true;
+            }
+        }
+
+        if (creationFailed)
         {
             manager.enabled = false;
-            Debug.LogError("[Setup04] One or more wave enemies could not be created; boss wave flow was disabled.");
+            Debug.LogError("[Setup04] Wave enemy creation failed; boss wave flow was disabled.");
             return;
         }
 
         var so = new SerializedObject(manager);
         var waves = so.FindProperty("waves");
-        waves.arraySize = 2;
-        SetWave(waves.GetArrayElementAtIndex(0), "Oleada 1", waveOne);
-        SetWave(waves.GetArrayElementAtIndex(1), "Oleada 2", waveTwo);
+        waves.arraySize = enemyWaves.Length;
+        for (int i = 0; i < enemyWaves.Length; i++)
+        {
+            string label = i == 0 ? "Oleada 1 - 4 enemigos" :
+                i < 4 ? $"Oleada {i + 1} - 3 enemigos" :
+                $"Oleada {i + 1} - 5 enemigos";
+            SetWave(waves.GetArrayElementAtIndex(i), label, enemyWaves[i]);
+        }
         so.FindProperty("boss").objectReferenceValue = boss;
         so.FindProperty("startOnPlayerEnter").boolValue = true;
         so.ApplyModifiedPropertiesWithoutUndo();
