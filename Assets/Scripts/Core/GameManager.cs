@@ -65,6 +65,8 @@ public class GameManager : MonoBehaviour
 
     [Header("Reinicios (vidas/intentos)")]
     [SerializeField] private int maxReboots = 3;
+    [SerializeField] private string mainMenuSceneName = "01_MainMenu";
+    [SerializeField, Min(0f)] private float gameOverToMenuDelay = 3f;
     private int reboots;
     private Vector2 lastCheckpointPosition;
     private Vector2 initialSpawnPosition;
@@ -404,6 +406,7 @@ public class GameManager : MonoBehaviour
                 AudioManager.Instance?.StopMusic();
                 uiManager?.ShowGameOver(true);
                 Debug.Log("[GameManager] Estado: GameOver activado");
+                StartCoroutine(LoadMainMenuAfterGameOverRoutine());
                 break;
 
             case GameState.Victory:
@@ -906,5 +909,15 @@ public class GameManager : MonoBehaviour
             yield return new WaitForSecondsRealtime(delay);
 
         LoadScene(sceneName);
+    }
+
+    private IEnumerator LoadMainMenuAfterGameOverRoutine()
+    {
+        if (gameOverToMenuDelay > 0f)
+            yield return new WaitForSecondsRealtime(gameOverToMenuDelay);
+
+        if (CurrentState != GameState.GameOver) yield break;
+        if (!string.IsNullOrWhiteSpace(mainMenuSceneName))
+            LoadScene(mainMenuSceneName);
     }
 }
