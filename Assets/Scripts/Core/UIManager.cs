@@ -89,6 +89,7 @@ public class UIManager : MonoBehaviour
     private GameObject presentedEndPanel;
     private Coroutine screenDimRoutine;
     private Coroutine damageFlashRoutine;
+    private Coroutine healthBarFlashRoutine;
     private float lastKnownHealthPct = 1f;
     private CanvasGroup terminalMessageGroup;
     private GameObject introBriefingPanel;
