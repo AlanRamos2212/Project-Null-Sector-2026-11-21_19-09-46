@@ -1251,13 +1251,99 @@ public class UIManager : MonoBehaviour
     /// Muestra u oculta el menú de terminal (pausa el juego).
     /// </summary>
     /// <param name "show">True para mostrar menú, false para ocultarlo.</param>
+    public void ShowPauseMenu(bool show)
+    {
+        EnsurePauseUI();
+        if (pauseMenuPanel != null) pauseMenuPanel.SetActive(show);
+        if (pauseButton != null)
+        {
+            var txt = pauseButton.GetComponentInChildren<Text>();
+            if (txt != null) txt.text = show ? "PLAY" : "PAUSA";
+        }
+    }
+
+    private void EnsurePauseUI()
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        if (pauseButton == null)
+        {
+            var existingBtn = canvas.transform.Find("PauseButton");
+            if (existingBtn != null) pauseButton = existingBtn.GetComponent<Button>();
+        }
+        if (pauseButton == null)
+        {
+            var btnGo = new GameObject("PauseButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            btnGo.transform.SetParent(canvas.transform, false);
+            var img = btnGo.GetComponent<Image>();
+            img.color = new Color(0.08f, 0.16f, 0.22f, 0.9f);
+            pauseButton = btnGo.GetComponent<Button>();
+            pauseButton.targetGraphic = img;
+            var rt = btnGo.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f); rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-24f, -24f);
+            rt.sizeDelta = new Vector2(120f, 44f);
+            var txtGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            txtGo.transform.SetParent(btnGo.transform, false);
+            var txt = txtGo.GetComponent<Text>();
+            txt.font = font; txt.fontSize = 20; txt.fontStyle = FontStyle.Bold;
+            txt.alignment = TextAnchor.MiddleCenter; txt.color = Color.white; txt.text = "PAUSA";
+            var trt = txt.rectTransform; trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
+            pauseButton.onClick.AddListener(() => {
+                var gm = GameManager.Instance != null ? GameManager.Instance : gameManager;
+                gm?.TogglePause();
+            });
+        }
+
+        if (pauseMenuPanel == null)
+        {
+            var existing = canvas.transform.Find("PauseMenuPanel");
+            if (existing != null) pauseMenuPanel = existing.gameObject;
+        }
+        if (pauseMenuPanel == null)
+        {
+            pauseMenuPanel = new GameObject("PauseMenuPanel", typeof(RectTransform), typeof(Image));
+            pauseMenuPanel.transform.SetParent(canvas.transform, false);
+            var bg = pauseMenuPanel.GetComponent<Image>();
+            bg.color = new Color(0f, 0f, 0f, 0.55f);
+            bg.raycastTarget = true;
+            var rt = pauseMenuPanel.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+
+            var labelGo = new GameObject("PauseLabel", typeof(RectTransform), typeof(Text));
+            labelGo.transform.SetParent(pauseMenuPanel.transform, false);
+            var label = labelGo.GetComponent<Text>();
+            label.font = font; label.fontSize = 42; label.fontStyle = FontStyle.Bold;
+            label.alignment = TextAnchor.MiddleCenter; label.color = Color.white; label.text = "PAUSA";
+            var lrt = label.rectTransform;
+            lrt.anchorMin = new Vector2(0.3f, 0.55f); lrt.anchorMax = new Vector2(0.7f, 0.7f); lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+
+            var resumeGo = new GameObject("ResumeButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            resumeGo.transform.SetParent(pauseMenuPanel.transform, false);
+            var rimg = resumeGo.GetComponent<Image>(); rimg.color = new Color(0.12f, 0.35f, 0.45f, 0.95f);
+            var rbtn = resumeGo.GetComponent<Button>(); rbtn.targetGraphic = rimg;
+            var rrt = resumeGo.GetComponent<RectTransform>();
+            rrt.anchorMin = new Vector2(0.5f, 0.42f); rrt.anchorMax = new Vector2(0.5f, 0.42f); rrt.pivot = new Vector2(0.5f, 0.5f);
+            rrt.sizeDelta = new Vector2(220f, 52f);
+            var rtxtGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            rtxtGo.transform.SetParent(resumeGo.transform, false);
+            var rtxt = rtxtGo.GetComponent<Text>(); rtxt.font = font; rtxt.fontSize = 24; rtxt.fontStyle = FontStyle.Bold;
+            rtxt.alignment = TextAnchor.MiddleCenter; rtxt.color = Color.white; rtxt.text = "PLAY";
+            var rtrt = rtxtGo.GetComponent<RectTransform>(); rtrt.anchorMin = Vector2.zero; rtrt.anchorMax = Vector2.one; rtrt.offsetMin = Vector2.zero; rtrt.offsetMax = Vector2.zero;
+            rbtn.onClick.AddListener(() => { var gm = GameManager.Instance != null ? GameManager.Instance : gameManager; gm?.ResumePause(); });
+            pauseMenuPanel.SetActive(false);
+        }
+    }
+
     public void ShowTerminalMenu(bool show)
     {
         if (terminalMenuPanel != null)
         {
             terminalMenuPanel.SetActive(show);
-            // Cuando se muestra el menú, el tiempo del juego debería pausarse
-            // en el GameManager: Time.timeScale = 0;
         }
     }
 
