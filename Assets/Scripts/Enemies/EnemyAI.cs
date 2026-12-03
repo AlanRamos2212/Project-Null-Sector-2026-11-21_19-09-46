@@ -24,6 +24,8 @@ public class EnemyAI : MonoBehaviour
     [SerializeField] private float patrolSpeed = 2f;
     [SerializeField] private float chaseSpeed = 4f;
     [SerializeField] private float waypointReachedDistance = 0.2f;
+    [SerializeField] private bool flying = false;
+    [SerializeField, Min(0f)] private float flyingMinHeight = 1.2f;
 
     [Header("Ranged Attack")]
     [SerializeField] private bool canAttack = true;
@@ -42,6 +44,8 @@ public class EnemyAI : MonoBehaviour
     private float lastPlayerResolveTime;
     private float lastAttackTime;
 
+    public bool IsFlying => flying;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -52,6 +56,7 @@ public class EnemyAI : MonoBehaviour
 
         if (waypoints != null && waypoints.Length > 0 && waypoints[0] != null)
             currentWaypointIndex = 0;
+        if (flying && rb != null) rb.gravityScale = 0f;
     }
 
     private void FixedUpdate()
@@ -59,7 +64,7 @@ public class EnemyAI : MonoBehaviour
         if (rb == null) return;
         if (TryGetComponent<EnemyHealth>(out var enemyHealth) && !enemyHealth.IsActive)
         {
-            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+            rb.linearVelocity = flying ? Vector2.zero : new Vector2(0f, rb.linearVelocity.y);
             return;
         }
 
@@ -87,7 +92,7 @@ public class EnemyAI : MonoBehaviour
         {
             if (waypoints == null || waypoints.Length == 0 || waypoints[currentWaypointIndex] == null)
             {
-                rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                rb.linearVelocity = flying ? Vector2.zero : new Vector2(0f, rb.linearVelocity.y);
                 if (inAttackRange && player != null)
                     UpdateFacing(player.position.x - transform.position.x);
                 return;
@@ -101,7 +106,7 @@ public class EnemyAI : MonoBehaviour
                 currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
                 if (waypoints[currentWaypointIndex] == null)
                 {
-                    rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+                    rb.linearVelocity = flying ? Vector2.zero : new Vector2(0f, rb.linearVelocity.y);
                     if (inAttackRange && player != null)
                         UpdateFacing(player.position.x - transform.position.x);
                     return;
@@ -110,11 +115,23 @@ public class EnemyAI : MonoBehaviour
             }
         }
 
-        Vector2 direction = ((Vector2)targetPosition - (Vector2)transform.position).normalized;
-        if (!chasing)
-            direction.y = 0f;
+        Vector2 direction = ((Vector2)targetPosition - (Vector2)transform.position);
+        if (direction.sqrMagnitude > 0.0001f) direction.Normalize();
+        if (!flying && !chasing) direction.y = 0f;
 
-        rb.linearVelocity = new Vector2(direction.x * speed, rb.linearVelocity.y);
+        if (flying)
+        {
+            float minY = GetFlyingMinY();
+            if (transform.position.y < minY && direction.y < 0f) direction.y = 0f;
+            rb.gravityScale = 0f;
+            rb.linearVelocity = direction * speed;
+            if (transform.position.y < minY)
+                rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Max(rb.linearVelocity.y, 1f));
+        }
+        else
+        {
+            rb.linearVelocity = new Vector2(direction.x * speed, rb.linearVelocity.y);
+        }
 
         if (inAttackRange && player != null)
             UpdateFacing(player.position.x - transform.position.x);
@@ -222,6 +239,18 @@ public class EnemyAI : MonoBehaviour
         projectileSprite = Sprite.Create(tex, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f), 16f);
         projectileSprite.name = "EnemyProjectile_RuntimeSprite";
         return projectileSprite;
+    }
+
+    private float GetFlyingMinY()
+    {
+        if (waypoints != null)
+        {
+            for (int i = 0; i < waypoints.Length; i++)
+            {
+                if (waypoints[i] != null) return waypoints[i].position.y - 0.5f;
+            }
+        }
+        return transform.position.y;
     }
 
     private void OnDrawGizmosSelected()

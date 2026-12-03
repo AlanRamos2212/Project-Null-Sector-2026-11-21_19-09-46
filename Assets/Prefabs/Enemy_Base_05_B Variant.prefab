@@ -18,11 +18,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3408414166015951931, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -2
+      value: -1.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 3408414166015951931, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.8
       objectReference: {fileID: 0}
     - target: {fileID: 3537784112401996387, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 2
+      value: 2.39
+      objectReference: {fileID: 0}
+    - target: {fileID: 3537784112401996387, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.2
       objectReference: {fileID: 0}
     - target: {fileID: 3754426762291664201, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_Sprite
@@ -131,6 +139,14 @@ PrefabInstance:
     - target: {fileID: 8746034008231514863, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
       propertyPath: m_SpriteTilingProperty.oldSize.y
       value: 0.14
+      objectReference: {fileID: 0}
+    - target: {fileID: 6032247208007735523, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: m_GravityScale
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7591546495274070793, guid: c191f8c64ce67f44eab743f9112bd0ac, type: 3}
+      propertyPath: flying
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

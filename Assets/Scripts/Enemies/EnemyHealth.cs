@@ -134,7 +134,8 @@ public class EnemyHealth : HealthSystem
         if (rb != null)
         {
             rb.bodyType = RigidbodyType2D.Dynamic;
-            rb.gravityScale = 3f;
+            bool flying = TryGetComponent<EnemyAI>(out var ai) && ai.IsFlying;
+            rb.gravityScale = flying ? 0f : 3f;
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         }
         Debug.Log("[EnemyHealth] Enemy activado después de " + spawnDelay + " segundos.");
@@ -207,7 +208,8 @@ public class EnemyHealth : HealthSystem
         if (rb != null)
         {
             rb.bodyType = RigidbodyType2D.Dynamic;
-            rb.gravityScale = 3f;
+            bool flying = TryGetComponent<EnemyAI>(out var ai2) && ai2.IsFlying;
+            rb.gravityScale = flying ? 0f : 3f;
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
             rb.linearVelocity = Vector2.zero;
             rb.angularVelocity = 0f;
