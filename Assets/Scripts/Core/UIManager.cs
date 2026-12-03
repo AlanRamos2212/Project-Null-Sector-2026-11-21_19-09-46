@@ -349,7 +349,7 @@ public class UIManager : MonoBehaviour
             gameplayHudPanel = new GameObject("GameplayHUDPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
             gameplayHudPanel.transform.SetParent(canvas.transform, false);
             var bg = gameplayHudPanel.GetComponent<Image>();
-            bg.color = new Color(0.01f, 0.03f, 0.05f, 0.55f);
+            bg.color = new Color(0.01f, 0.03f, 0.05f, 0.35f);
             bg.raycastTarget = false;
             var outline = gameplayHudPanel.GetComponent<Outline>();
             outline.effectColor = new Color(0.25f, 0.85f, 1f, 0.85f);
@@ -357,8 +357,8 @@ public class UIManager : MonoBehaviour
             var rt = gameplayHudPanel.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(24f, -24f);
-            rt.sizeDelta = new Vector2(520f, 132f);
+            rt.anchoredPosition = new Vector2(24f, -130f);
+            rt.sizeDelta = new Vector2(520f, 108f);
         }
 
         Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
