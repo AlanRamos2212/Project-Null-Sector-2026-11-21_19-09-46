@@ -26,6 +26,8 @@ public class UIManager : MonoBehaviour
 
     [Tooltip("Texto que muestra la puntuación actual.")]
     [SerializeField] private Text scoreText;
+    [SerializeField] private Text keysText;
+    private GameObject gameplayHudPanel;
 
     [Tooltip("Canvas o panel que mostrará el menú de terminal al pausar.")]
     [SerializeField] private GameObject terminalMenuPanel;
@@ -178,17 +180,22 @@ public class UIManager : MonoBehaviour
         {
             gameManager.OnScoreChanged += UpdateScoreUI;
             gameManager.OnRebootsChanged += UpdateRebootsUI;
+            gameManager.OnKeysChanged += UpdateKeysUI;
+            gameManager.OnBossKeyChanged += HandleBossKeyChangedUI;
+            gameManager.OnSecretKeyChanged += HandleSecretKeyChangedUI;
             gameManager.OnGameOver += OnGameOverHandler;
             gameManager.OnVictory += OnVictoryHandler;
         }
 
         EnsureEndPanels();
         EnsureTerminalMessageUI();
+        EnsureGameplayHUD();
 
         // Inicializar UI desde el estado real del GameManager
         UpdateHealthUI(1f); // Empezar con HP lleno
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
+        UpdateKeysUI(gameManager != null ? gameManager.KeyFragmentsCollected : 0);
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
 
         if (screenDimGroup != null)
@@ -217,6 +224,9 @@ public class UIManager : MonoBehaviour
             {
                 gameManager.OnScoreChanged -= UpdateScoreUI;
                 gameManager.OnRebootsChanged -= UpdateRebootsUI;
+                gameManager.OnKeysChanged -= UpdateKeysUI;
+                gameManager.OnBossKeyChanged -= HandleBossKeyChangedUI;
+                gameManager.OnSecretKeyChanged -= HandleSecretKeyChangedUI;
                 gameManager.OnGameOver -= OnGameOverHandler;
                 gameManager.OnVictory -= OnVictoryHandler;
             }
@@ -225,13 +235,18 @@ public class UIManager : MonoBehaviour
             {
                 gameManager.OnScoreChanged += UpdateScoreUI;
                 gameManager.OnRebootsChanged += UpdateRebootsUI;
+                gameManager.OnKeysChanged += UpdateKeysUI;
+                gameManager.OnBossKeyChanged += HandleBossKeyChangedUI;
+                gameManager.OnSecretKeyChanged += HandleSecretKeyChangedUI;
                 gameManager.OnGameOver += OnGameOverHandler;
                 gameManager.OnVictory += OnVictoryHandler;
             }
         }
+        EnsureGameplayHUD();
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
+        UpdateKeysUI(gameManager != null ? gameManager.KeyFragmentsCollected : 0);
         TryBindBoss();
     }
 
@@ -301,9 +316,99 @@ public class UIManager : MonoBehaviour
     /// <param name "score">Puntuación actual.</param>
     public void UpdateScoreUI(int score)
     {
-        if (scoreText != null)
+        EnsureGameplayHUD();
+        if (scoreText != null) scoreText.text = "SCORE: " + score;
+        UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0);
+    }
+
+    public void UpdateKeysUI(int keyFragments)
+    {
+        EnsureGameplayHUD();
+        if (keysText == null) return;
+        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+        bool secret = gm != null && gm.HasSecretKey;
+        bool boss = gm != null && gm.HasBossKey;
+        int items = gm != null ? gm.CollectedPickupsCount : 0;
+        keysText.text = $"LLAVES: {keyFragments}/{GameManager.KeyFragmentCount}  SECRETA:{(secret ? "OK" : "--")} BOSS:{(boss ? "OK" : "--")}  ITEMS:{items}";
+    }
+
+    private void HandleBossKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0); }
+    private void HandleSecretKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0); }
+
+    private void EnsureGameplayHUD()
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+        if (gameplayHudPanel == null)
         {
-            scoreText.text = "SCORE: " + score;
+            var existing = canvas.transform.Find("GameplayHUDPanel");
+            if (existing != null) gameplayHudPanel = existing.gameObject;
+        }
+        if (gameplayHudPanel == null)
+        {
+            gameplayHudPanel = new GameObject("GameplayHUDPanel", typeof(RectTransform), typeof(Image), typeof(Outline));
+            gameplayHudPanel.transform.SetParent(canvas.transform, false);
+            var bg = gameplayHudPanel.GetComponent<Image>();
+            bg.color = new Color(0.01f, 0.03f, 0.05f, 0.55f);
+            bg.raycastTarget = false;
+            var outline = gameplayHudPanel.GetComponent<Outline>();
+            outline.effectColor = new Color(0.25f, 0.85f, 1f, 0.85f);
+            outline.effectDistance = new Vector2(1f, -1f);
+            var rt = gameplayHudPanel.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(24f, -24f);
+            rt.sizeDelta = new Vector2(520f, 132f);
+        }
+
+        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        if (scoreText == null)
+        {
+            var go = new GameObject("ScoreTextHUD", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(gameplayHudPanel.transform, false);
+            scoreText = go.GetComponent<Text>();
+            var rt = scoreText.rectTransform;
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(14f, -10f);
+            rt.sizeDelta = new Vector2(-28f, 28f);
+        }
+        StyleHudText(scoreText, font, 24, FontStyle.Bold, new Color(0.85f, 0.98f, 1f, 1f));
+
+        if (keysText == null)
+        {
+            var go = new GameObject("KeysTextHUD", typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(gameplayHudPanel.transform, false);
+            keysText = go.GetComponent<Text>();
+            var rt = keysText.rectTransform;
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(14f, -40f);
+            rt.sizeDelta = new Vector2(-28f, 24f);
+        }
+        StyleHudText(keysText, font, 18, FontStyle.Normal, new Color(0.75f, 0.95f, 1f, 1f));
+
+        if (rebootsText != null) { StyleHudText(rebootsText, font, 20, FontStyle.Normal, new Color(0.85f, 0.95f, 1f, 1f)); }
+        if (healthText != null) { StyleHudText(healthText, font, 20, FontStyle.Normal, new Color(0.85f, 1f, 0.9f, 1f)); }
+        if (weaponText != null) { StyleHudText(weaponText, font, 20, FontStyle.Normal, new Color(0.8f, 0.95f, 1f, 1f)); }
+    }
+
+    private static void StyleHudText(Text t, Font font, int size, FontStyle style, Color color)
+    {
+        if (t == null) return;
+        if (font != null) t.font = font;
+        t.fontSize = size;
+        t.fontStyle = style;
+        t.color = color;
+        t.raycastTarget = false;
+        t.alignment = TextAnchor.UpperLeft;
+        if (t.GetComponent<Outline>() == null)
+        {
+            var o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            o.effectDistance = new Vector2(1f, -1f);
         }
     }
 
@@ -391,6 +496,7 @@ public class UIManager : MonoBehaviour
         {
             if (terminalMessageGroup == null && terminalMessagePanel != null)
                 terminalMessageGroup = terminalMessagePanel.GetComponent<CanvasGroup>();
+            ApplyTerminalMessageStyle();
             return;
         }
 
@@ -423,7 +529,7 @@ public class UIManager : MonoBehaviour
         header.font = font;
         header.fontSize = 14;
         header.fontStyle = FontStyle.Bold;
-        header.color = new Color(0.2f, 0.9f, 1f, 1f);
+        header.color = new Color(0.85f, 0.92f, 0.96f, 1f);
         header.text = "NULL-13 // REGISTRO DEL SISTEMA";
         header.raycastTarget = false;
         RectTransform headerRect = header.rectTransform;
@@ -438,7 +544,7 @@ public class UIManager : MonoBehaviour
         terminalMessageText = messageObject.GetComponent<Text>();
         terminalMessageText.font = font;
         terminalMessageText.fontSize = 20;
-        terminalMessageText.color = new Color(0.3f, 1f, 0.55f, 1f);
+        terminalMessageText.color = new Color(0.95f, 0.97f, 1f, 1f);
         terminalMessageText.alignment = TextAnchor.UpperLeft;
         terminalMessageText.horizontalOverflow = HorizontalWrapMode.Wrap;
         terminalMessageText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -449,6 +555,24 @@ public class UIManager : MonoBehaviour
         messageRect.offsetMin = new Vector2(12f, 10f);
         messageRect.offsetMax = new Vector2(-12f, -30f);
         terminalMessagePanel.SetActive(false);
+        ApplyTerminalMessageStyle();
+    }
+
+    private void ApplyTerminalMessageStyle()
+    {
+        if (terminalMessagePanel != null)
+        {
+            var bg = terminalMessagePanel.GetComponent<Image>();
+            if (bg != null) bg.color = new Color(0.02f, 0.04f, 0.06f, 0.88f);
+        }
+        if (terminalMessageText != null)
+            terminalMessageText.color = new Color(0.95f, 0.97f, 1f, 1f);
+        if (terminalMessagePanel != null)
+        {
+            var header = terminalMessagePanel.transform.Find("TerminalHeader");
+            var ht = header != null ? header.GetComponent<Text>() : null;
+            if (ht != null) ht.color = new Color(0.85f, 0.92f, 0.96f, 1f);
+        }
     }
 
     public bool ShowIntroBriefing()
@@ -737,7 +861,7 @@ public class UIManager : MonoBehaviour
             panelRt.anchorMax = new Vector2(0f, 0f);
             panelRt.pivot = new Vector2(0f, 0f);
             panelRt.anchoredPosition = new Vector2(40f, 40f);
-            panelRt.sizeDelta = new Vector2(760f, 110f);
+            panelRt.sizeDelta = new Vector2(900f, 150f);
             voiceCanvasGroup = panel.GetComponent<CanvasGroup>();
             voiceCanvasGroup.alpha = 0f;
             voiceCanvasGroup.blocksRaycasts = false;
@@ -748,7 +872,7 @@ public class UIManager : MonoBehaviour
             voiceText = textGO.GetComponent<Text>();
             voiceText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (voiceText.font == null) voiceText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            voiceText.fontSize = 22;
+            voiceText.fontSize = 24;
             voiceText.alignment = TextAnchor.LowerLeft;
             voiceText.color = new Color(0.2f, 1f, 0.35f, 1f);
             voiceText.raycastTarget = false;
@@ -784,29 +908,29 @@ public class UIManager : MonoBehaviour
         var panelImage = panel.GetComponent<Image>();
         if (panelImage != null)
         {
-            panelImage.color = new Color(0.006f, 0.018f, 0.012f, 0.94f);
+            panelImage.color = new Color(0.004f, 0.022f, 0.012f, 0.96f);
             panelImage.raycastTarget = false;
             var outline = panelImage.GetComponent<Outline>();
             if (outline == null) outline = panelImage.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.12f, 0.95f, 0.36f, 0.92f);
-            outline.effectDistance = new Vector2(1f, -1f);
+            outline.effectColor = new Color(0.25f, 1f, 0.45f, 1f);
+            outline.effectDistance = new Vector2(2f, -2f);
             outline.useGraphicAlpha = true;
         }
 
         var header = GetOrCreateVoiceChild(panel, "VoiceHeader", typeof(RectTransform), typeof(Image));
         var headerImage = header.GetComponent<Image>();
-        headerImage.color = new Color(0.015f, 0.095f, 0.047f, 0.98f);
+        headerImage.color = new Color(0.01f, 0.12f, 0.05f, 0.98f);
         headerImage.raycastTarget = false;
         var headerRect = header.GetComponent<RectTransform>();
         headerRect.anchorMin = new Vector2(0f, 1f);
         headerRect.anchorMax = new Vector2(1f, 1f);
         headerRect.pivot = new Vector2(0.5f, 1f);
         headerRect.anchoredPosition = Vector2.zero;
-        headerRect.sizeDelta = new Vector2(0f, 25f);
+        headerRect.sizeDelta = new Vector2(0f, 32f);
 
         var titleObject = GetOrCreateVoiceChild(header.transform, "VoiceHeaderTitle", typeof(RectTransform), typeof(Text));
         voiceHeaderText = titleObject.GetComponent<Text>();
-        ConfigureVoiceLabel(voiceHeaderText, "LA VOZ  //  ENLACE DE TERMINAL", 12, FontStyle.Bold, TextAnchor.MiddleLeft, new Color(0.44f, 1f, 0.57f, 1f));
+        ConfigureVoiceLabel(voiceHeaderText, "LA VOZ  //  ENLACE DE TERMINAL", 15, FontStyle.Bold, TextAnchor.MiddleLeft, new Color(0.55f, 1f, 0.62f, 1f));
         var titleRect = voiceHeaderText.rectTransform;
         titleRect.anchorMin = Vector2.zero;
         titleRect.anchorMax = Vector2.one;
@@ -842,13 +966,13 @@ public class UIManager : MonoBehaviour
         scanlineRect.anchorMin = new Vector2(0f, 1f);
         scanlineRect.anchorMax = new Vector2(1f, 1f);
         scanlineRect.pivot = new Vector2(0.5f, 1f);
-        scanlineRect.anchoredPosition = new Vector2(0f, -27f);
+        scanlineRect.anchoredPosition = new Vector2(0f, -34f);
         scanlineRect.sizeDelta = new Vector2(0f, 1f);
 
-        voiceText.fontSize = Mathf.Clamp(voiceText.fontSize, 16, 19);
+        voiceText.fontSize = Mathf.Clamp(voiceText.fontSize, 20, 26);
         voiceText.fontStyle = FontStyle.Normal;
         voiceText.alignment = TextAnchor.UpperLeft;
-        voiceText.color = new Color(0.42f, 1f, 0.58f, 1f);
+        voiceText.color = new Color(0.55f, 1f, 0.65f, 1f);
         voiceText.raycastTarget = false;
         voiceText.supportRichText = false;
         voiceText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -857,7 +981,7 @@ public class UIManager : MonoBehaviour
         bodyRect.anchorMin = Vector2.zero;
         bodyRect.anchorMax = Vector2.one;
         bodyRect.offsetMin = new Vector2(14f, 9f);
-        bodyRect.offsetMax = new Vector2(-14f, -32f);
+        bodyRect.offsetMax = new Vector2(-14f, -38f);
         voiceText.transform.SetAsLastSibling();
     }
 
@@ -947,15 +1071,14 @@ public class UIManager : MonoBehaviour
     /// <param name "show">True para mostrar, false para ocultar.</param>
     public void ShowHUD(bool show)
     {
-        // Esta método será llamado por GameManager.TransitionToState()
-        // Para el prototipo, simplemente activamos/desactivamos el Canvas o los elementos.
-        // Implementación simplificada:
-        if (this != null && gameObject.activeInHierarchy)
-        {
-            // En un proyecto completo, aquí activaríamos/ocultaría el Canvas principal
-            // o los elementos específicos del HUD.
-            // Debug.Log($"[UIManager] HUD {(show ? "mostrado" : "oculto")}");
-        }
+        if (show) EnsureGameplayHUD();
+        if (gameplayHudPanel != null) gameplayHudPanel.SetActive(show);
+        if (healthBarImage != null && healthBarImage.transform != null) healthBarImage.gameObject.SetActive(show);
+        if (healthText != null) healthText.gameObject.SetActive(show);
+        if (rebootsText != null) rebootsText.gameObject.SetActive(show);
+        if (scoreText != null) scoreText.gameObject.SetActive(show);
+        if (keysText != null) keysText.gameObject.SetActive(show);
+        if (weaponText != null) weaponText.gameObject.SetActive(show);
     }
 
     /// <summary>

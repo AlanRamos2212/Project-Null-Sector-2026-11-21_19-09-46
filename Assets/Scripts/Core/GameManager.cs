@@ -60,6 +60,7 @@ public class GameManager : MonoBehaviour
     public event Action<int> OnRebootsChanged;
     public event Action<int> OnKeysChanged;
     public event Action<bool> OnBossKeyChanged;
+    public event Action<bool> OnSecretKeyChanged;
     public event Action OnGameOver;
     public event Action OnVictory;
 
@@ -179,6 +180,7 @@ public class GameManager : MonoBehaviour
             HasSecretKey = false;
             HasBossKey = false;
             OnBossKeyChanged?.Invoke(false);
+            OnSecretKeyChanged?.Invoke(false);
             OnKeysChanged?.Invoke(collectedKeys.Count);
             CurrentWeaponName = string.Empty;
             CurrentWeaponIsBurst = false;
@@ -249,6 +251,7 @@ public class GameManager : MonoBehaviour
             else
                 Debug.LogWarning("[GameManager] Saved health could not be restored; HealthSystem is missing.");
             OnBossKeyChanged?.Invoke(HasBossKey);
+        OnSecretKeyChanged?.Invoke(HasSecretKey);
         }
         else if (restoreRoomHealth && healthSystem != null)
         {
@@ -498,6 +501,7 @@ public class GameManager : MonoBehaviour
     {
         if (HasSecretKey) return;
         HasSecretKey = true;
+        OnSecretKeyChanged?.Invoke(true);
         Debug.Log("[GameManager] Secret key collected.");
     }
 
@@ -523,6 +527,7 @@ public class GameManager : MonoBehaviour
         return pickup.scene.path + "|" + objectPath;
     }
 
+    public int CollectedPickupsCount => collectedPickups.Count;
     public bool IsPickupCollected(string id) => !string.IsNullOrEmpty(id) && collectedPickups.Contains(id);
     public bool IsEnemyDead(string id) => !string.IsNullOrEmpty(id) && deadEnemies.Contains(id);
     public void MarkEnemyDead(string id) { if (!string.IsNullOrEmpty(id)) deadEnemies.Add(id); }
@@ -676,6 +681,7 @@ public class GameManager : MonoBehaviour
         HasSecretKey = false;
         HasBossKey = false;
         OnBossKeyChanged?.Invoke(false);
+        OnSecretKeyChanged?.Invoke(false);
         collectedPickups.Clear();
         deadEnemies.Clear();
         completedWaveArenas.Clear();
