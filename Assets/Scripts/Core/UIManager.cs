@@ -316,6 +316,7 @@ public class UIManager : MonoBehaviour
     /// <param name "score">Puntuación actual.</param>
     public void UpdateScoreUI(int score)
     {
+        if (!this) return;
         EnsureGameplayHUD();
         if (scoreText != null) scoreText.text = "SCORE: " + score;
         UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.CollectedKeyCount : 0);
@@ -323,6 +324,7 @@ public class UIManager : MonoBehaviour
 
     public void UpdateKeysUI(int keyFragments)
     {
+        if (!this) return;
         EnsureGameplayHUD();
         if (keysText == null) return;
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
@@ -337,6 +339,7 @@ public class UIManager : MonoBehaviour
 
     private void EnsureGameplayHUD()
     {
+        if (!this) return;
         var canvas = GetComponentInParent<Canvas>();
         if (canvas == null) return;
         if (gameplayHudPanel == null)
@@ -1435,6 +1438,9 @@ public class UIManager : MonoBehaviour
         {
             gameManager.OnScoreChanged -= UpdateScoreUI;
             gameManager.OnRebootsChanged -= UpdateRebootsUI;
+            gameManager.OnKeysChanged -= UpdateKeysUI;
+            gameManager.OnBossKeyChanged -= HandleBossKeyChangedUI;
+            gameManager.OnSecretKeyChanged -= HandleSecretKeyChangedUI;
             gameManager.OnGameOver -= OnGameOverHandler;
             gameManager.OnVictory -= OnVictoryHandler;
         }
