@@ -72,6 +72,7 @@ public class GameManager : MonoBehaviour
     private Vector2 lastCheckpointPosition;
     private Vector2 initialSpawnPosition;
     private bool hasCheckpoint;
+    private bool hasShownVoice02;
     private bool preserveRunStateOnNextLoad;
     private bool resetRunStateOnNextLoad;
     private bool respawnAtInitialPositionOnNextDeath;
@@ -308,6 +309,12 @@ public class GameManager : MonoBehaviour
                 if (!uiManager.ShowIntroBriefing())
                     TransitionToState(GameState.Playing);
             }
+        }
+
+        if (scene.name == "02_SubnivelesCorp" && !hasShownVoice02)
+        {
+            hasShownVoice02 = true;
+            StartCoroutine(ShowVoiceAfterDelay("LA VOZ: NULL-13... enlace establecido. Sigue avanzando. Recolecta fragmentos y sobrevive.", 2.5f, 4.5f));
         }
 
         Debug.Log($"[GameManager] Escena cargada: {scene.name}. Estado actual: {CurrentState}");
@@ -694,6 +701,7 @@ public class GameManager : MonoBehaviour
         CurrentHealthPercentage = 1f;
         hasCheckpoint = false;
         lastCheckpointPosition = Vector2.zero;
+        hasShownVoice02 = false;
     }
 
     /// <summary>
@@ -925,5 +933,12 @@ public class GameManager : MonoBehaviour
         if (CurrentState != GameState.GameOver) yield break;
         if (!string.IsNullOrWhiteSpace(mainMenuSceneName))
             LoadScene(mainMenuSceneName);
+    }
+
+    private IEnumerator ShowVoiceAfterDelay(string message, float delay, float duration)
+    {
+        if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
+        uiManager?.ShowVoiceMessage(message, duration);
     }
 }
