@@ -513,7 +513,7 @@ public class UIManager : MonoBehaviour
         panelRect.anchorMin = new Vector2(0f, 1f);
         panelRect.anchorMax = new Vector2(0f, 1f);
         panelRect.pivot = new Vector2(0f, 1f);
-        panelRect.anchoredPosition = new Vector2(32f, -158f);
+        panelRect.anchoredPosition = new Vector2(32f, -260f);
         panelRect.sizeDelta = new Vector2(620f, 112f);
 
         terminalMessageGroup = terminalMessagePanel.GetComponent<CanvasGroup>();
