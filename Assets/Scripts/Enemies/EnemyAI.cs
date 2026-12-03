@@ -18,7 +18,7 @@ public class EnemyAI : MonoBehaviour
     [SerializeField] private Transform playerReference;
 
     [Tooltip("Distance at which the enemy starts chasing the player.")]
-    [SerializeField] private float detectionRadius = 5f;
+    [SerializeField] private float detectionRadius = 999f;
 
     [Header("Movement")]
     [SerializeField] private float patrolSpeed = 2f;
@@ -142,7 +142,7 @@ public class EnemyAI : MonoBehaviour
     private bool CanChasePlayer()
     {
         if (player == null) return false;
-        return Vector2.Distance(transform.position, player.position) <= detectionRadius;
+        return detectionRadius <= 0f || Vector2.Distance(transform.position, player.position) <= detectionRadius;
     }
 
     private void UpdateFacing(float moveX)
