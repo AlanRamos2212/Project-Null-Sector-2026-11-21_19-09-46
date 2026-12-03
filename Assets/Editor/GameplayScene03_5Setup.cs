@@ -305,7 +305,7 @@ public static class GameplayScene03_5Setup
         {
             SerializedObject aiData = new SerializedObject(ai);
             SetBoolIfExists(aiData, "canAttack", spawn.ranged);
-            SetFloatIfExists(aiData, "detectionRadius", spawn.ranged ? 8f : 6.5f);
+            SetFloatIfExists(aiData, "detectionRadius", 999f);
             SetFloatIfExists(aiData, "patrolSpeed", spawn.ranged ? 1.25f : 1.7f);
             SetFloatIfExists(aiData, "chaseSpeed", spawn.ranged ? 2.35f : 3.25f);
             SetFloatIfExists(aiData, "attackRange", 7.5f);
