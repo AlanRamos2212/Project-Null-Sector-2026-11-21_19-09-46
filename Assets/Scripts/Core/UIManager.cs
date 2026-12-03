@@ -31,6 +31,8 @@ public class UIManager : MonoBehaviour
 
     [Tooltip("Canvas o panel que mostrará el menú de terminal al pausar.")]
     [SerializeField] private GameObject terminalMenuPanel;
+    private GameObject pauseMenuPanel;
+    private Button pauseButton;
 
     [Tooltip("Material del Canvas que aplicará efecto glitch/CRT cuando el jugador esté crítico.")]
     [SerializeField] private Material criticalMaterial;
@@ -259,6 +261,7 @@ public class UIManager : MonoBehaviour
             UpdateHealthUI(healthSystem.GetHealthPercentage);
         }
         EnsureGameplayHUD();
+        EnsurePauseUI();
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
@@ -274,6 +277,12 @@ public class UIManager : MonoBehaviour
                 (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame))
                 AdvanceIntroBriefing();
             return;
+        }
+
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            var gm = GameManager.Instance != null ? GameManager.Instance : gameManager;
+            gm?.TogglePause();
         }
 
         if (bossHealthFill == null || !bossHealthFill.gameObject.activeInHierarchy) return;
@@ -306,7 +315,9 @@ public class UIManager : MonoBehaviour
                 fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             }
             fill.fillAmount = pct;
-            fill.color = pct < 0.3f ? new Color(1f, 0.25f, 0.25f) : new Color(0.2f, 0.9f, 0.45f);
+            if (pct <= 0.45f) fill.color = new Color(1f, 0.2f, 0.2f, 1f);
+            else if (pct <= 0.70f) fill.color = new Color(1f, 0.62f, 0.12f, 1f);
+            else fill.color = new Color(0.2f, 0.9f, 0.45f, 1f);
         }
         if (healthText != null)
             healthText.text = $"HP {Mathf.RoundToInt(pct * 100f)}%";
@@ -1102,7 +1113,7 @@ public class UIManager : MonoBehaviour
     /// <param name "show">True para mostrar, false para ocultar.</param>
     public void ShowHUD(bool show)
     {
-        if (show) EnsureGameplayHUD();
+        if (show) { EnsureGameplayHUD(); EnsurePauseUI(); }
         if (gameplayHudPanel != null) gameplayHudPanel.SetActive(show);
         if (healthBarImage != null && healthBarImage.transform != null) healthBarImage.gameObject.SetActive(show);
         if (healthText != null) healthText.gameObject.SetActive(show);
@@ -1110,6 +1121,8 @@ public class UIManager : MonoBehaviour
         if (scoreText != null) scoreText.gameObject.SetActive(show);
         if (keysText != null) keysText.gameObject.SetActive(show);
         if (weaponText != null) weaponText.gameObject.SetActive(show);
+        if (pauseButton != null) pauseButton.gameObject.SetActive(show);
+        if (!show && pauseMenuPanel != null) pauseMenuPanel.SetActive(false);
     }
 
     /// <summary>

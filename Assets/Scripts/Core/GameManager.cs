@@ -73,6 +73,8 @@ public class GameManager : MonoBehaviour
     private Vector2 initialSpawnPosition;
     private bool hasCheckpoint;
     private bool hasShownVoice02;
+    private bool isPausedByUser;
+    public bool IsPaused => isPausedByUser;
     private bool preserveRunStateOnNextLoad;
     private bool resetRunStateOnNextLoad;
     private bool respawnAtInitialPositionOnNextDeath;
@@ -410,6 +412,8 @@ public class GameManager : MonoBehaviour
                 break;
 
             case GameState.GameOver:
+                isPausedByUser = false;
+                uiManager?.ShowPauseMenu(false);
                 Time.timeScale = 0f;
                 playerController?.EnableInput(false);
                 uiManager?.ShowHUD(false);
@@ -923,6 +927,37 @@ public class GameManager : MonoBehaviour
             yield return new WaitForSecondsRealtime(delay);
 
         LoadScene(sceneName);
+    }
+
+    public void TogglePause()
+    {
+        if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory) return;
+        if (CurrentState == GameState.TerminalMenu || CurrentState == GameState.Cutscene) return;
+        if (isPausedByUser) ResumePause(); else PauseGame();
+    }
+
+    public void PauseGame()
+    {
+        if (isPausedByUser) return;
+        if (CurrentState != GameState.Playing && CurrentState != GameState.CriticalHardware) return;
+        isPausedByUser = true;
+        Time.timeScale = 0f;
+        playerController?.EnableInput(false);
+        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
+        uiManager?.ShowPauseMenu(true);
+    }
+
+    public void ResumePause()
+    {
+        if (!isPausedByUser) return;
+        isPausedByUser = false;
+        if (uiManager == null) uiManager = FindAnyObjectByType<UIManager>();
+        uiManager?.ShowPauseMenu(false);
+        if (CurrentState == GameState.Playing || CurrentState == GameState.CriticalHardware)
+        {
+            Time.timeScale = 1f;
+            playerController?.EnableInput(true);
+        }
     }
 
     private IEnumerator LoadMainMenuAfterGameOverRoutine()
