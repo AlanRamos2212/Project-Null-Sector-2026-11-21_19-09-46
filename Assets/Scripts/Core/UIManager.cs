@@ -242,6 +242,21 @@ public class UIManager : MonoBehaviour
                 gameManager.OnVictory += OnVictoryHandler;
             }
         }
+        if (healthSystem == null)
+        {
+            var pgo = GameObject.FindWithTag("Player");
+            if (pgo != null)
+            {
+                healthSystem = pgo.GetComponentInChildren<HealthSystem>();
+                if (healthSystem == null) healthSystem = pgo.GetComponentInParent<HealthSystem>();
+            }
+        }
+        if (healthSystem != null)
+        {
+            healthSystem.OnHealthChanged -= UpdateHealthUI;
+            healthSystem.OnHealthChanged += UpdateHealthUI;
+            UpdateHealthUI(healthSystem.GetHealthPercentage);
+        }
         EnsureGameplayHUD();
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
@@ -283,6 +298,12 @@ public class UIManager : MonoBehaviour
         Image fill = healthBarFill != null ? healthBarFill : healthBarImage;
         if (fill != null)
         {
+            if (fill.type != Image.Type.Filled)
+            {
+                fill.type = Image.Type.Filled;
+                fill.fillMethod = Image.FillMethod.Horizontal;
+                fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            }
             fill.fillAmount = pct;
             fill.color = pct < 0.3f ? new Color(1f, 0.25f, 0.25f) : new Color(0.2f, 0.9f, 0.45f);
         }
