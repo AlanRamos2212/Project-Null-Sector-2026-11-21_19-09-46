@@ -250,7 +250,7 @@ public class EnemyAI : MonoBehaviour
                 if (waypoints[i] != null) return waypoints[i].position.y - 0.5f;
             }
         }
-        return transform.position.y;
+        return transform.position.y - flyingMinHeight;
     }
 
     private void OnDrawGizmosSelected()

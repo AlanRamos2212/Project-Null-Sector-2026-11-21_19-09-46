@@ -195,7 +195,7 @@ public class UIManager : MonoBehaviour
         UpdateHealthUI(1f); // Empezar con HP lleno
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
-        UpdateKeysUI(gameManager != null ? gameManager.KeyFragmentsCollected : 0);
+        UpdateKeysUI(gameManager != null ? gameManager.CollectedKeyCount : 0);
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
 
         if (screenDimGroup != null)
@@ -246,7 +246,7 @@ public class UIManager : MonoBehaviour
         UpdateWeaponUI(gameManager != null ? gameManager.CurrentWeaponName : "");
         UpdateScoreUI(gameManager != null ? gameManager.Score : 0);
         UpdateRebootsUI(gameManager != null ? gameManager.Reboots : 3);
-        UpdateKeysUI(gameManager != null ? gameManager.KeyFragmentsCollected : 0);
+        UpdateKeysUI(gameManager != null ? gameManager.CollectedKeyCount : 0);
         TryBindBoss();
     }
 
@@ -318,7 +318,7 @@ public class UIManager : MonoBehaviour
     {
         EnsureGameplayHUD();
         if (scoreText != null) scoreText.text = "SCORE: " + score;
-        UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0);
+        UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.CollectedKeyCount : 0);
     }
 
     public void UpdateKeysUI(int keyFragments)
@@ -332,8 +332,8 @@ public class UIManager : MonoBehaviour
         keysText.text = $"LLAVES: {keyFragments}/{GameManager.KeyFragmentCount}  SECRETA:{(secret ? "OK" : "--")} BOSS:{(boss ? "OK" : "--")}  ITEMS:{items}";
     }
 
-    private void HandleBossKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0); }
-    private void HandleSecretKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.KeyFragmentsCollected : 0); }
+    private void HandleBossKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.CollectedKeyCount : 0); }
+    private void HandleSecretKeyChangedUI(bool _) { UpdateKeysUI(GameManager.Instance != null ? GameManager.Instance.CollectedKeyCount : 0); }
 
     private void EnsureGameplayHUD()
     {
