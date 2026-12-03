@@ -1265,22 +1265,33 @@ public class UIManager : MonoBehaviour
 
     public void PlayDamageFlash()
     {
-        if (damageVignetteGroup == null) return;
-        if (damageFlashRoutine != null)
+        if (damageVignetteGroup != null)
         {
-            StopCoroutine(damageFlashRoutine);
-            damageFlashRoutine = null;
+            if (damageFlashRoutine != null)
+            {
+                StopCoroutine(damageFlashRoutine);
+                damageFlashRoutine = null;
+            }
+
+            if (!isActiveAndEnabled)
+            {
+                damageVignetteGroup.alpha = 0f;
+                damageVignetteGroup.blocksRaycasts = false;
+            }
+            else
+            {
+                damageVignetteGroup.blocksRaycasts = false;
+                damageFlashRoutine = StartCoroutine(DamageFlashRoutine());
+            }
         }
 
-        if (!isActiveAndEnabled)
+        if (healthBarFlashRoutine != null)
         {
-            damageVignetteGroup.alpha = 0f;
-            damageVignetteGroup.blocksRaycasts = false;
-            return;
+            StopCoroutine(healthBarFlashRoutine);
+            healthBarFlashRoutine = null;
         }
-
-        damageVignetteGroup.blocksRaycasts = false;
-        damageFlashRoutine = StartCoroutine(DamageFlashRoutine());
+        if (isActiveAndEnabled)
+            healthBarFlashRoutine = StartCoroutine(HealthBarFlashRoutine());
     }
 
     public void SetReticleVisible(bool visible)
@@ -1320,6 +1331,18 @@ public class UIManager : MonoBehaviour
             damageVignetteGroup.alpha = 0f;
 
         damageFlashRoutine = null;
+    }
+
+    private IEnumerator HealthBarFlashRoutine()
+    {
+        Image fill = healthBarFill != null ? healthBarFill : healthBarImage;
+        if (fill == null) { healthBarFlashRoutine = null; yield break; }
+        fill.color = Color.white;
+        yield return new WaitForSecondsRealtime(0.08f);
+        fill.color = new Color(1f, 0.15f, 0.15f, 1f);
+        yield return new WaitForSecondsRealtime(0.12f);
+        UpdateHealthUI(lastKnownHealthPct);
+        healthBarFlashRoutine = null;
     }
 
     public void SetScreenDim(float alpha)
