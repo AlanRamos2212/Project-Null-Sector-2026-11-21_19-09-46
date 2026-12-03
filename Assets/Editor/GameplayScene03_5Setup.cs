@@ -200,31 +200,25 @@ public static class GameplayScene03_5Setup
             {
                 new EnemySpawn(new Vector3(7f, -1.5f, 0f), false, 55f),
                 new EnemySpawn(new Vector3(11f, -1.5f, 0f), false, 55f),
-                new EnemySpawn(new Vector3(15f, -1.5f, 0f), true, 50f)
+                new EnemySpawn(new Vector3(15f, -1.5f, 0f), true, 50f),
+                new EnemySpawn(new Vector3(19f, -1.5f, 0f), false, 55f)
             }),
             new WavePlan("Oleada 2 // Presion", new[]
             {
-                new EnemySpawn(new Vector3(22f, -1.5f, 0f), false, 65f),
-                new EnemySpawn(new Vector3(27f, -1.5f, 0f), true, 60f),
-                new EnemySpawn(new Vector3(32f, -1.5f, 0f), false, 65f),
-                new EnemySpawn(new Vector3(37f, -1.5f, 0f), true, 60f)
+                new EnemySpawn(new Vector3(28f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(33f, -1.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(38f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(43f, -1.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(48f, -1.5f, 0f), false, 65f)
             }),
-            new WavePlan("Oleada 3 // Intercepcion", new[]
+            new WavePlan("Oleada 3 // Ruptura final", new[]
             {
-                new EnemySpawn(new Vector3(44f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(49f, -1.5f, 0f), false, 70f),
-                new EnemySpawn(new Vector3(54f, -1.5f, 0f), true, 65f),
-                new EnemySpawn(new Vector3(59f, -1.5f, 0f), false, 70f),
-                new EnemySpawn(new Vector3(64f, -1.5f, 0f), true, 65f)
-            }),
-            new WavePlan("Oleada 4 // Ruptura final", new[]
-            {
-                new EnemySpawn(new Vector3(66f, -1.5f, 0f), false, 75f),
-                new EnemySpawn(new Vector3(70f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(74f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(78f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(62f, -1.5f, 0f), false, 75f),
+                new EnemySpawn(new Vector3(67f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(72f, -1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(77f, -1.5f, 0f), true, 70f),
                 new EnemySpawn(new Vector3(82f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(86f, -1.5f, 0f), true, 75f)
+                new EnemySpawn(new Vector3(87f, -1.5f, 0f), true, 75f)
             })
         };
 
@@ -566,7 +560,7 @@ public static class GameplayScene03_5Setup
                 var msg = so.FindProperty("wavesLockedMessage");
                 if (req != null) req.boolValue = isExit;
                 if (reqWm != null) reqWm.objectReferenceValue = isExit ? wm : null;
-                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 4 oleadas para avanzar.";
+                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 3 oleadas para avanzar.";
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(gz);
             }
@@ -583,7 +577,7 @@ public static class GameplayScene03_5Setup
                 var msg = so.FindProperty("wavesLockedMessage");
                 if (req != null) req.boolValue = isExit;
                 if (reqWm != null) reqWm.objectReferenceValue = isExit ? wm : null;
-                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 4 oleadas para avanzar.";
+                if (msg != null && isExit) msg.stringValue = "ACCESO BLOQUEADO // Completa las 3 oleadas para avanzar.";
                 so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(sp);
             }
