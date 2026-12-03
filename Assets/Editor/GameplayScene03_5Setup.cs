@@ -198,27 +198,27 @@ public static class GameplayScene03_5Setup
         {
             new WavePlan("Oleada 1 // Calibracion", new[]
             {
-                new EnemySpawn(new Vector3(7f, -1.5f, 0f), false, 55f),
-                new EnemySpawn(new Vector3(11f, -1.5f, 0f), false, 55f),
-                new EnemySpawn(new Vector3(15f, -1.5f, 0f), true, 50f),
-                new EnemySpawn(new Vector3(19f, -1.5f, 0f), false, 55f)
+                new EnemySpawn(new Vector3(6f, -1.5f, 0f), false, 55f),
+                new EnemySpawn(new Vector3(18f, 1.5f, 0f), true, 50f),
+                new EnemySpawn(new Vector3(32f, -1.5f, 0f), false, 55f),
+                new EnemySpawn(new Vector3(45f, 3.5f, 0f), true, 50f)
             }),
             new WavePlan("Oleada 2 // Presion", new[]
             {
-                new EnemySpawn(new Vector3(28f, -1.5f, 0f), false, 65f),
-                new EnemySpawn(new Vector3(33f, -1.5f, 0f), true, 60f),
-                new EnemySpawn(new Vector3(38f, -1.5f, 0f), false, 65f),
-                new EnemySpawn(new Vector3(43f, -1.5f, 0f), true, 60f),
-                new EnemySpawn(new Vector3(48f, -1.5f, 0f), false, 65f)
+                new EnemySpawn(new Vector3(10f, 3.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(24f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(40f, 1.5f, 0f), true, 60f),
+                new EnemySpawn(new Vector3(56f, -1.5f, 0f), false, 65f),
+                new EnemySpawn(new Vector3(72f, 3.5f, 0f), false, 65f)
             }),
             new WavePlan("Oleada 3 // Ruptura final", new[]
             {
-                new EnemySpawn(new Vector3(62f, -1.5f, 0f), false, 75f),
-                new EnemySpawn(new Vector3(67f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(72f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(77f, -1.5f, 0f), true, 70f),
-                new EnemySpawn(new Vector3(82f, -1.5f, 0f), false, 80f),
-                new EnemySpawn(new Vector3(87f, -1.5f, 0f), true, 75f)
+                new EnemySpawn(new Vector3(14f, -1.5f, 0f), false, 75f),
+                new EnemySpawn(new Vector3(28f, 3.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(44f, 1.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(60f, -1.5f, 0f), true, 70f),
+                new EnemySpawn(new Vector3(76f, 3.5f, 0f), false, 80f),
+                new EnemySpawn(new Vector3(52f, 1.5f, 0f), false, 500f, 60f, "Assets/Robot Shooting Game/Bosses/Head_Boss_01.png", new Vector3(2.5f, 2.5f, 1f))
             })
         };
 
@@ -233,7 +233,9 @@ public static class GameplayScene03_5Setup
             for (int enemyIndex = 0; enemyIndex < wavePlans[waveIndex].enemies.Length; enemyIndex++)
             {
                 EnemySpawn spawn = wavePlans[waveIndex].enemies[enemyIndex];
-                string enemyName = $"Arena35_W{waveIndex + 1}_Enemy_{enemyIndex + 1}";
+                string enemyName = !string.IsNullOrWhiteSpace(spawn.spriteAssetPath)
+                    ? $"Arena35_W{waveIndex + 1}_HeadBoss_{enemyIndex + 1}"
+                    : $"Arena35_W{waveIndex + 1}_Enemy_{enemyIndex + 1}";
                 GameObject enemy = FindByName(scene, enemyName);
                 if (enemy == null)
                 {
@@ -262,12 +264,18 @@ public static class GameplayScene03_5Setup
         public readonly Vector3 position;
         public readonly bool ranged;
         public readonly float health;
+        public readonly float contactDamage;
+        public readonly string spriteAssetPath;
+        public readonly Vector3 scale;
 
-        public EnemySpawn(Vector3 position, bool ranged, float health)
+        public EnemySpawn(Vector3 position, bool ranged, float health, float contactDamage = -1f, string spriteAssetPath = "", Vector3? scale = null)
         {
             this.position = position;
             this.ranged = ranged;
             this.health = health;
+            this.contactDamage = contactDamage;
+            this.spriteAssetPath = spriteAssetPath ?? "";
+            this.scale = scale ?? Vector3.one;
         }
     }
 
@@ -285,6 +293,9 @@ public static class GameplayScene03_5Setup
 
     private static void ConfigureEnemy(GameObject enemy, EnemySpawn spawn)
     {
+        if (spawn.scale != Vector3.one)
+            enemy.transform.localScale = spawn.scale;
+
         EnemyHealth health = enemy.GetComponent<EnemyHealth>();
         if (health != null)
         {
@@ -292,7 +303,7 @@ public static class GameplayScene03_5Setup
             SerializedProperty maxHealth = healthData.FindProperty("maxHealth");
             if (maxHealth != null) maxHealth.floatValue = spawn.health;
             SerializedProperty contactDamage = healthData.FindProperty("contactDamage");
-            if (contactDamage != null) contactDamage.floatValue = spawn.ranged ? 6f : 7.5f;
+            if (contactDamage != null) contactDamage.floatValue = spawn.contactDamage > 0f ? spawn.contactDamage : (spawn.ranged ? 6f : 7.5f);
             SerializedProperty contactCooldown = healthData.FindProperty("contactCooldown");
             if (contactCooldown != null) contactCooldown.floatValue = 1.25f;
             SerializedProperty spawnDelay = healthData.FindProperty("spawnDelay");
@@ -318,7 +329,32 @@ public static class GameplayScene03_5Setup
 
         SpriteRenderer sprite = enemy.GetComponent<SpriteRenderer>();
         if (sprite != null)
-            sprite.color = spawn.ranged ? new Color(0.45f, 0.9f, 1f, 1f) : new Color(1f, 0.68f, 0.38f, 1f);
+        {
+            bool hasCustomSprite = !string.IsNullOrWhiteSpace(spawn.spriteAssetPath);
+            if (hasCustomSprite)
+            {
+                Sprite custom = AssetDatabase.LoadAssetAtPath<Sprite>(spawn.spriteAssetPath);
+                if (custom != null)
+                {
+                    sprite.sprite = custom;
+                    sprite.color = Color.white;
+                    var anim = enemy.GetComponent<SimpleSpriteAnimator>();
+                    if (anim != null)
+                    {
+                        SerializedObject animData = new SerializedObject(anim);
+                        SerializedProperty frames = animData.FindProperty("frames");
+                        if (frames != null) { frames.arraySize = 1; frames.GetArrayElementAtIndex(0).objectReferenceValue = custom; }
+                        SetBoolIfExists(animData, "loop", false);
+                        animData.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(anim);
+                    }
+                }
+            }
+            else
+            {
+                sprite.color = spawn.ranged ? new Color(0.45f, 0.9f, 1f, 1f) : new Color(1f, 0.68f, 0.38f, 1f);
+            }
+        }
     }
 
     private sealed class EnemySpriteSet
@@ -365,6 +401,7 @@ public static class GameplayScene03_5Setup
             {
                 GameObject enemy = enemies.GetArrayElementAtIndex(enemyIndex).objectReferenceValue as GameObject;
                 if (enemy == null || enemy.scene != scene || !enemy.name.StartsWith("Arena35_W")) continue;
+                if (enemy.name.Contains("HeadBoss")) { ordinal++; continue; }
 
                 EnemySpriteSet spriteSet = spriteSets[ordinal % spriteSets.Length];
                 if (ApplyEnemySpriteSet(enemy, spriteSet)) applied++;
