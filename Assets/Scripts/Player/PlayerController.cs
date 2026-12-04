@@ -60,7 +60,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField, Min(1)] private int burstCount = 3;
     [SerializeField, Min(0.01f)] private float burstInterval = 0.08f;
     [SerializeField] private Transform firePoint;
-    [SerializeField] private float shootCooldown = 0.35f;
+    [SerializeField] private float shootCooldown = 0.15f;
     [SerializeField] private float bulletDamage = 20f;
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private Transform weaponHolder;
@@ -70,6 +70,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float weaponRecoilDistance = 0.08f;
     [SerializeField] private float weaponRecoilDuration = 0.06f;
     private float lastShootTime;
+    private float lastShotInputTime = -999f;
     private Coroutine recoilRoutine;
     private Coroutine burstRoutine;
     private Vector3 weaponHolderBaseLocalPos;
@@ -336,9 +337,12 @@ public class PlayerController : MonoBehaviour
     private void OnMeleePerformed(InputAction.CallbackContext context)
     {
         if (!CanMove) return;
+        if (!context.started && !context.performed) return;
+        if (Time.unscaledTime - lastShotInputTime < 0.03f) return;
+        lastShotInputTime = Time.unscaledTime;
         if (hasWeapon)
         {
-            if (Time.time >= lastShootTime + shootCooldown)
+            if (Time.time >= lastShootTime + Mathf.Min(shootCooldown, 0.2f))
             {
                 bool aimingUp = moveInput.y > 0.5f ||
                     (Keyboard.current != null && Keyboard.current.wKey.isPressed);
@@ -715,7 +719,10 @@ public class PlayerController : MonoBehaviour
         if (jumpAction != null)
             jumpAction.performed -= OnJumpPerformed;
         if (attackAction != null)
+        {
+            attackAction.started -= OnMeleePerformed;
             attackAction.performed -= OnMeleePerformed;
+        }
         if (runtimeBulletSprite != null)
             Destroy(runtimeBulletSprite);
     }
