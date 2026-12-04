@@ -40,6 +40,7 @@ public class WaveManager : MonoBehaviour
 
     public bool Completed { get; private set; }
     public bool HasBoss => boss != null;
+    public bool HasWaves => waves != null && waves.Length > 0;
 
     private readonly List<EnemyHealth> trackedEnemies = new List<EnemyHealth>();
     private int currentWaveIndex = -1;
@@ -61,6 +62,9 @@ public class WaveManager : MonoBehaviour
 
     private void Start()
     {
+        // Sin oleadas (solo jefe): no restaurar progreso, el trigger siempre inicia la pelea.
+        if (!HasWaves) return;
+
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
         if (gm != null && gm.IsWaveArenaCompleted(ArenaId))
             MarkCompleted();
@@ -181,8 +185,11 @@ public class WaveManager : MonoBehaviour
         Completed = true;
         UnsubscribeWave();
 
-        var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
-        if (gm != null) gm.MarkWaveArenaCompleted(ArenaId);
+        if (HasWaves)
+        {
+            var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
+            if (gm != null) gm.MarkWaveArenaCompleted(ArenaId);
+        }
 
         OnAllWavesCleared?.Invoke();
         if (!string.IsNullOrEmpty(bossIncomingMessage))

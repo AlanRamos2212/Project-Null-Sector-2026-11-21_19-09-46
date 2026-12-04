@@ -32,8 +32,15 @@ public class EnemyHealth : HealthSystem
     private bool isActive = true;
     private bool playerCollisionIgnored = false;
     private bool deadPersistent;
+    private bool persistent = true;
     private HealthSystem playerHealthSystem;
     public bool IsActive => isActive;
+
+    /// <summary>
+    /// Para enemigos instanciados en runtime (oleadas): no leer ni guardar su muerte en GameManager,
+    /// ya que los clones comparten nombre y se desactivarían entre sí. Llamar justo tras Instantiate.
+    /// </summary>
+    public void DisablePersistence() => persistent = false;
     private string EnemyId
     {
         get
@@ -68,7 +75,7 @@ public class EnemyHealth : HealthSystem
     private void Start()
     {
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
-        if (gm != null && gm.IsEnemyDead(EnemyId))
+        if (persistent && gm != null && gm.IsEnemyDead(EnemyId))
         {
             deadPersistent = true;
             CancelInvoke(nameof(ActivateEnemy));
@@ -184,7 +191,7 @@ public class EnemyHealth : HealthSystem
         if (deadPersistent) return;
         deadPersistent = true;
         var gm = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
-        if (gm != null) gm.MarkEnemyDead(EnemyId);
+        if (persistent && gm != null) gm.MarkEnemyDead(EnemyId);
         base.Die();
         Debug.Log("[EnemyHealth] Enemigo derrotado.");
         AudioManager.Instance?.PlayEnemyDeath();

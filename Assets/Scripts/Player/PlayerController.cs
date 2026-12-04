@@ -538,6 +538,7 @@ public class PlayerController : MonoBehaviour
 
         GameObject bulletGO = Instantiate(prefab, spawnPos, Quaternion.identity);
         if (bulletGO == null) return;
+        bulletGO.transform.SetParent(null, true);
         bulletGO.SetActive(true);
 
         var b = bulletGO.GetComponent<Bullet>();
